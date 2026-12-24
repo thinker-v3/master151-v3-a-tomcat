@@ -8,8 +8,10 @@ master151-v3-a 集群（K8s v1.38.0 / Istio 1.32.2 ambient / 151–154）上的 
 | 流水线 | 命名空间 | 入口 | 当前版本 | 状态 | 目录 |
 |---|---|---|---|---|---|
 | `tomcat-1` | `tomcat-1` | <http://10.20.50.151:30088/> | `v2` | 已部署 · 自动金丝雀已验证 | [pipelines/tomcat-1](pipelines/tomcat-1/README.md) |
-| `tomcat-2` | `tomcat-2` | <http://10.20.50.151:30089/> | `v2` | 已部署 · 自动金丝雀已验证 | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
-| `tomcat-3` | `tomcat-3` | <http://10.20.50.151:30090/> | `v1` | 已部署 | [pipelines/tomcat-3](pipelines/tomcat-3/README.md) |
+| `tomcat-2` | `tomcat-2` | <http://10.20.50.151:30089/> | `v1` | 仅目录占位 · 未部署 | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
+| `tomcat-3` | `tomcat-3` | <http://10.20.50.151:30090/> | `v1` | 仅目录占位 · 未部署 | [pipelines/tomcat-3](pipelines/tomcat-3/README.md) |
+
+> 当前仅 `tomcat-1` 在集群中运行自动金丝雀；`tomcat-2`、`tomcat-3` 只在仓库保留目录（清单/脚本可按需部署），集群中对应命名空间与 NodePort 30089/30090 已删除。
 
 ## 目录规范
 
@@ -22,9 +24,9 @@ master151-v3-a-tomcat/
 │   └── docs/INSTALL.md · logs/
 ├── pipelines/                   金丝雀流水线（一条流水线一个目录，目录名=流水线名）
 │   ├── _template/               新流水线模板（占位符 __NAME__/__NODE_PORT__/__VERSION__）
-│   ├── tomcat-1/
-│   ├── tomcat-2/
-│   └── tomcat-3/
+│   ├── tomcat-1/                已部署运行
+│   ├── tomcat-2/                仅目录占位（未部署）
+│   └── tomcat-3/                仅目录占位（未部署）
 ├── scripts/
 │   ├── new-pipeline.sh          从模板生成新流水线
 │   └── auto-canary              151 上多流水线统一操作台（安装到 /usr/local/bin/auto-canary）
@@ -88,4 +90,4 @@ auto-canary tomcat-1 setver v3    # 改 APP_VERSION，触发自动金丝雀
 - 流水线规范：[docs/PIPELINE-STANDARD.md](docs/PIPELINE-STANDARD.md)
 - 控制器安装：[argo-rollouts/docs/INSTALL.md](argo-rollouts/docs/INSTALL.md)
 - 实验路线：[docs/CICD.md](docs/CICD.md)
-- 各流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md) · [tomcat-2](pipelines/tomcat-2/README.md) · [tomcat-3](pipelines/tomcat-3/README.md)
+- 各流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)；[tomcat-2](pipelines/tomcat-2/README.md)、[tomcat-3](pipelines/tomcat-3/README.md) 仅目录占位

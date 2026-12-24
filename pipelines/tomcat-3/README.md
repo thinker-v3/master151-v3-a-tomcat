@@ -2,6 +2,8 @@
 
 master151-v3-a 集群中的一条 Argo Rollouts 自动金丝雀流水线（命名空间 `tomcat-3`）。
 
+> **状态：仅保留目录占位，未部署。** 集群中已删除 `tomcat-3` 命名空间与 30090 入口，当前不需要做金丝雀；需要启用时按下方命令部署即可。
+
 ## 速查卡
 
 | 项 | 值 |
@@ -9,6 +11,7 @@ master151-v3-a 集群中的一条 Argo Rollouts 自动金丝雀流水线（命�
 | 流水线 / 命名空间 | `tomcat-3` |
 | 入口 | NodePort **`30090`** → <http://10.20.50.151:30090/> |
 | 当前版本 | `v1`（`manifests/07-rollout.yaml` 的 `APP_VERSION`） |
+| 部署状态 | 未部署（仅目录占位） |
 | Rollout | `tomcat-3`（3 副本，Argo Rollouts v1.8.3） |
 | 入口网关 | Gateway API `tomcat-3-gateway` + 原生 `tomcat-3-gateway-legacy` → Service `tomcat-3-gateway-istio` |
 | 权重路由 | `VirtualService/tomcat-3-canary`（`primary` 路由，由 Rollouts Istio provider 改写） |

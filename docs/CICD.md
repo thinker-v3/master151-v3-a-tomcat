@@ -1,6 +1,6 @@
 # CI/CD 实验路线
 
-当前仓库以**多金丝雀流水线**组织：每条流水线位于 `pipelines/<name>/`，tomcat-1 已由 Argo Rollouts 纳管为自动金丝雀（方案见 [../pipelines/tomcat-1/docs/AUTO_CANARY.md](../pipelines/tomcat-1/docs/AUTO_CANARY.md)），tomcat-2、tomcat-3 为同一模板生成的新流水线。规范见 [PIPELINE-STANDARD.md](PIPELINE-STANDARD.md)。
+当前仓库以**多金丝雀流水线**组织：每条流水线位于 `pipelines/<name>/`。当前仅 `tomcat-1` 在集群中由 Argo Rollouts 纳管为自动金丝雀（方案见 [../pipelines/tomcat-1/docs/AUTO_CANARY.md](../pipelines/tomcat-1/docs/AUTO_CANARY.md)）；`tomcat-2`、`tomcat-3` 仅在仓库保留目录占位、未部署（集群命名空间与 30089/30090 端口已删除），需要时按目录内脚本部署。规范见 [PIPELINE-STANDARD.md](PIPELINE-STANDARD.md)。
 
 ## 1. 验证应用（以 tomcat-1 为例）
 
@@ -11,7 +11,7 @@ auto-canary tomcat-1 status
 auto-canary tomcat-1 traffic 100
 ```
 
-连续访问页面，可以观察 stable/canary 两个 ReplicaSet 的版本分布。其余流水线同理（tomcat-2→30089、tomcat-3→30090）。
+连续访问页面，可以观察 stable/canary 两个 ReplicaSet 的版本分布。其余流水线（tomcat-2→30089、tomcat-3→30090）目前仅目录占位未部署，启用后同理操作。
 
 ## 2. GitOps 同步实验
 
