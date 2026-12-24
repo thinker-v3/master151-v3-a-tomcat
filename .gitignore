@@ -1,2 +1,3 @@
 .DS_Store
 *.log
+!argo-rollouts/logs/*.log

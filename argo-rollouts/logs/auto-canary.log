@@ -1,0 +1,17 @@
+=== tomcat-1 自动金丝雀实测（2026-12-24，入口 http://10.20.50.151:30088/）===
+
+场景 1：自动推进 v1 -> v2（持续压流，阈值 5% / 2000ms）
+  t=3  phase=Paused      step=1 canaryWeight=10
+  t=6  phase=Progressing step=2 canaryWeight=10   (AnalysisRun tomcat-1-ffff67f78-2-2)
+  t=15 phase=Paused      step=4 canaryWeight=50
+  t=18 phase=Progressing step=5 canaryWeight=50   (AnalysisRun tomcat-1-ffff67f78-2-5)
+  t=27 phase=Healthy     step=7 canaryWeight=0    (stable=v2 100%)
+  AnalysisRun: 2 个均 Successful；canary-5xx-rate=[0,0,0]，canary-p95-latency=[0,0,0]
+  压流分布：453 v1 / 182 v2
+
+场景 2：强制失败自动回滚 v2 -> v3（临时 error-threshold=-1，持续压流）
+  t=5  phase=Paused      canaryWeight=10
+  t=10 phase=Degraded    canaryWeight=0           (VS 权重自动回到 stable 100%)
+  AnalysisRun tomcat-1-6dc84fddc9-3-2: Failed (canary-5xx-rate Failed, value=[0] > -1)
+  压流分布：206 v2 / 14 v3
+  恢复 07-rollout.yaml 阈值 0.05 与稳定版本 v2，Rollout 回到 Healthy。

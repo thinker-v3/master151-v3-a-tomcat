@@ -1,0 +1,12 @@
+=== Argo Rollouts v1.8.3 安装验证（master151-v3，2026-12-24）===
+ctr -n k8s.io images pull quay.io/argoproj/argo-rollouts:v1.8.3  (Completed pull 48.7M)
+namespace/argo-rollouts created
+deployment "argo-rollouts" successfully rolled out
+kubectl-argo-rollouts: v1.8.3+49fa151
+CRD:
+  analysisruns.argoproj.io
+  analysistemplates.argoproj.io
+  clusteranalysistemplates.argoproj.io
+  experiments.argoproj.io
+  rollouts.argoproj.io
+控制器: 1/1 Running；指标 Service argo-rollouts-metrics:8090 (ClusterIP)
