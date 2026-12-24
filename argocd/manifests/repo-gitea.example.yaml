@@ -1,0 +1,14 @@
+# Argo CD 仓库凭据 Secret 示例（不要把真实 token 提交进 Git）。
+# 由 argocd/scripts/setup-tomcat-2.sh 在 151 上按环境变量渲染并 apply。
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-gitea
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  type: git
+  url: http://10.20.50.151:30085/giteaadmin/master151-v3-a-tomcat.git
+  username: __GITEA_USER__
+  password: __GITEA_TOKEN__

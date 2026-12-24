@@ -30,7 +30,7 @@ data:
     </head>
     <body>
       <main>
-        <h1>Tomcat-1</h1>
+        <h1>__NAME__</h1>
         <div class="sub">master151-v3-a · Kubernetes CI/CD 实验工作负载</div>
         <div class="row"><span class="k">状态</span><span class="v ok">RUNNING</span></div>
         <div class="row"><span class="k">版本</span><span class="v"><%= version %></span></div>

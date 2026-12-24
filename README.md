@@ -8,10 +8,10 @@ master151-v3-a 集群（K8s v1.38.0 / Istio 1.32.2 ambient / 151–154）上的 
 | 流水线 | 命名空间 | 入口 | 当前版本 | 状态 | 目录 |
 |---|---|---|---|---|---|
 | `tomcat-1` | `tomcat-1` | <http://10.20.50.151:30088/> | `v2` | 已部署 · 自动金丝雀已验证 | [pipelines/tomcat-1](pipelines/tomcat-1/README.md) |
-| `tomcat-2` | `tomcat-2` | —（未启用） | — | 空目录占位 · 未部署 | `pipelines/tomcat-2/`（空） |
+| `tomcat-2` | `tomcat-2` | <http://10.20.50.151:30089/> | `v1` | 已部署 · **GitOps 模式（Argo CD 纳管）** | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
 | `tomcat-3` | `tomcat-3` | —（未启用） | — | 空目录占位 · 未部署 | `pipelines/tomcat-3/`（空） |
 
-> 当前仅 `tomcat-1` 在集群中运行自动金丝雀；`tomcat-2`、`tomcat-3` 只在仓库保留空目录占位（仅 `.gitkeep`），无清单/脚本，集群中对应命名空间与 NodePort 30089/30090 已删除。需要启用时直接执行 `bash scripts/new-pipeline.sh tomcat-2 30089 v1`（会自动复用该空目录）。
+> 同一集群并存两种纳管模式，便于对照学习：**`tomcat-1` = 脚本/kubectl 模式**（`deploy.sh` + `auto-canary setver` 直接 patch）；**`tomcat-2` = GitOps 模式**（Argo CD Application `tomcat-2` 从 Gitea 同步 `pipelines/tomcat-2/manifests`，改 Git 即发布，selfHeal + prune，VirtualService 权重列入 ignoreDifferences）。`tomcat-3` 仍为空目录占位（仅 `.gitkeep`，NodePort 30090 空闲），需要时执行 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`。
 
 ## 目录规范
 
@@ -22,10 +22,14 @@ master151-v3-a-tomcat/
 ├── argo-rollouts/               平台组件：Argo Rollouts 控制器安装（集群级，只需一次）
 │   ├── README.md · manifests/rollouts-1.8.3.yaml · scripts/{prep,deploy,verify}.sh
 │   └── docs/INSTALL.md · logs/
+├── argocd/                      平台组件：GitOps 纳管（Application tomcat-2、Gitea 仓库凭据引导）
+│   ├── README.md · applications/tomcat-2.yaml · manifests/repo-gitea.example.yaml
+│   ├── scripts/setup-tomcat-2.sh
+│   └── docs/GITOPS.md · logs/
 ├── pipelines/                   金丝雀流水线（一条流水线一个目录，目录名=流水线名）
 │   ├── _template/               新流水线模板（占位符 __NAME__/__NODE_PORT__/__VERSION__）
-│   ├── tomcat-1/                已部署运行
-│   ├── tomcat-2/                空目录占位（仅 .gitkeep，未部署）
+│   ├── tomcat-1/                已部署 · 脚本/kubectl 模式
+│   ├── tomcat-2/                已部署 · GitOps 模式（Argo CD 纳管）
 │   └── tomcat-3/                空目录占位（仅 .gitkeep，未部署）
 ├── scripts/
 │   ├── new-pipeline.sh          从模板生成新流水线
@@ -43,7 +47,7 @@ pipelines/<name>/
 ├── pipeline.env       参数：NAME / NS / NODE_PORT / VERSION / URL
 ├── manifests/         00-namespace 01-configmap 03-service 04-canary-services
 │                      05-gateway 06-virtualservice 07-rollout 08-analysis-template
-├── scripts/           deploy.sh · verify.sh · auto-canary.sh
+├── scripts/           deploy.sh · verify.sh · auto-canary.sh（GitOps 流水线用 bootstrap.sh 替代 deploy.sh）
 ├── docs/AUTO_CANARY.md
 └── logs/
 ```
@@ -63,6 +67,18 @@ bash scripts/new-pipeline.sh tomcat-4 30091 v1
 scp -r pipelines/tomcat-4 root@10.20.50.151:/root/canary/tomcat-4
 ssh root@10.20.50.151 'bash /root/canary/tomcat-4/scripts/deploy.sh'
 ```
+
+### 1b. GitOps 模式（以 tomcat-2 为样板）
+
+```bash
+# 一次性：Gitea 建私有仓库 giteaadmin/master151-v3-a-tomcat 并推送 main；
+# 151 上执行（token 走环境变量，不入 Git）
+GITEA_TOKEN=<token> bash argocd/scripts/setup-tomcat-2.sh
+# 日常发布：改 pipelines/tomcat-2/manifests/07-rollout.yaml 的 APP_VERSION 并 push 到 Gitea，
+# Argo CD 自动同步 → Rollout 自动金丝雀；观察 auto-canary tomcat-2 watch 60
+```
+
+详见 [argocd/README.md](argocd/README.md) 与 [argocd/docs/GITOPS.md](argocd/docs/GITOPS.md)。
 
 ### 2. 首次准备（集群级，仅一次）
 
@@ -90,4 +106,5 @@ auto-canary tomcat-1 setver v3    # 改 APP_VERSION，触发自动金丝雀
 - 流水线规范：[docs/PIPELINE-STANDARD.md](docs/PIPELINE-STANDARD.md)
 - 控制器安装：[argo-rollouts/docs/INSTALL.md](argo-rollouts/docs/INSTALL.md)
 - 实验路线：[docs/CICD.md](docs/CICD.md)
-- 流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)（`tomcat-2`、`tomcat-3` 为空目录占位，无说明文件）
+- GitOps 平台：[argocd/README.md](argocd/README.md) · [argocd/docs/GITOPS.md](argocd/docs/GITOPS.md)
+- 流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)（脚本模式）· [pipelines/tomcat-2](pipelines/tomcat-2/README.md)（GitOps 模式）· `tomcat-3` 为空目录占位

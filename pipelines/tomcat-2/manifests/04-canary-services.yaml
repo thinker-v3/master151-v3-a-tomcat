@@ -1,0 +1,37 @@
+# 金丝雀专用 Service：selector 只写 app=tomcat-2，
+# Argo Rollouts 控制器会自动追加 rollouts-pod-template-hash=<RS hash>，
+# 使 tomcat-2-stable 只选稳定版本、tomcat-2-canary 只选金丝雀版本。
+# 原 Service/tomcat-2 保留为稳定入口标识（ClusterIP），外部入口由 tomcat-2-gateway（NodePort 30089）提供。
+apiVersion: v1
+kind: Service
+metadata:
+  name: tomcat-2-stable
+  namespace: tomcat-2
+  labels:
+    app: tomcat-2
+spec:
+  type: ClusterIP
+  selector:
+    app: tomcat-2
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tomcat-2-canary
+  namespace: tomcat-2
+  labels:
+    app: tomcat-2
+spec:
+  type: ClusterIP
+  selector:
+    app: tomcat-2
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

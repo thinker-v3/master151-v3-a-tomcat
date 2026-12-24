@@ -22,10 +22,10 @@ NodePort 全局唯一，新流水线先在此登记再创建：
 | 流水线 | NodePort | 入口 | 版本 | 状态 |
 |---|---|---|---|---|
 | tomcat-1 | 30088 | <http://10.20.50.151:30088/> | v2 | 已部署运行 |
-| tomcat-2 | 30089 | <http://10.20.50.151:30089/> | — | 空目录占位 · 未部署（目录仅 .gitkeep，端口空闲） |
+| tomcat-2 | 30089 | <http://10.20.50.151:30089/> | v1 | 已部署 · GitOps 模式（Argo CD Application `tomcat-2` 纳管） |
 | tomcat-3 | 30090 | <http://10.20.50.151:30090/> | — | 空目录占位 · 未部署（目录仅 .gitkeep，端口空闲） |
 
-> 复用空占位目录：直接 `bash scripts/new-pipeline.sh tomcat-2 30089 v1`，脚本会自动清掉 `.gitkeep` 并按模板生成全部文件。
+> 复用空占位目录：直接 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`，脚本会自动清掉 `.gitkeep` 并按模板生成全部文件。
 
 已占用端口：30081 Kiali、30082/30083 Argo CD、30085/30086 Gitea、31234 Hubble UI、32124 tomcat-1 网关 15021。
 下一个可用建议值：`30091` 起递增。
@@ -57,6 +57,20 @@ pipelines/<name>/
 - 平台组件（控制器安装）放 `argo-rollouts/`，**不要**放任何单条流水线逻辑。
 - 流水线之间不共享清单，改一条不影响其他流水线。
 
+## 3.1 两种纳管模式（同集群并存对照）
+
+| 维度 | 脚本模式（样板 `tomcat-1`） | GitOps 模式（样板 `tomcat-2`） |
+|---|---|---|
+| 清单下发 | `scripts/deploy.sh` 在 151 上 `kubectl apply` | Argo CD Application（`argocd/applications/<name>.yaml`）从 Gitea `pipelines/<name>/manifests` 自动同步 |
+| 版本发布 | 改 `07-rollout.yaml` 后 apply，或 `auto-canary <name> setver vN` 直接 patch Rollout | 改 Git 中 `07-rollout.yaml` 的 `APP_VERSION` 并 push（含 Gitea），Argo CD 自动 Sync |
+| 漂移/删除 | 手工维护 | `selfHeal: true` + `prune: true` 自动对齐与清理 |
+| 权重路由 | 控制器改写 VirtualService | 同左；Application 必须配 `ignoreDifferences` 忽略 `.spec.http[].route[].weight` |
+| 网关 NodePort | `deploy.sh` 内 patch 网关 Service | `scripts/bootstrap.sh` 一次性 patch（Istio 生成的 Service 不归 Argo CD 管） |
+| 回滚 | 改回后 apply / `kubectl argo rollouts undo` | `git revert` + push，或 Argo CD 页面 Rollback |
+| 目录差异 | 含 `scripts/deploy.sh` | 无 `deploy.sh`，用 `scripts/bootstrap.sh`；`00-namespace.yaml` 带 `argocd.argoproj.io/sync-wave: "-1"`；`auto-canary.sh setver` 拒绝执行并提示改 Git |
+
+GitOps 流水线的引导步骤：Gitea 建仓库并推送 → `GITEA_TOKEN=<token> bash argocd/scripts/setup-tomcat-2.sh`（或手工创建 Secret `argocd/repo-gitea` 并 `kubectl apply -f argocd/applications/<name>.yaml`）→ `bash pipelines/<name>/scripts/bootstrap.sh`。详见 [argocd/docs/GITOPS.md](../argocd/docs/GITOPS.md)。
+
 ## 4. 新增流水线流程
 
 ```bash
@@ -79,7 +93,7 @@ ssh root@10.20.50.151 'bash /root/canary/tomcat-4/scripts/verify.sh'
 - 阈值在 Rollout analysis step 的 `args` 中传入（`error-threshold` 默认 `0.05`、`latency-threshold` 默认 `2000`）。
 - 失败自动 abort：Rollout `Degraded`，VS 权重回 stable 100%，恢复阈值与版本后重新 apply 回到 `Healthy`。
 - 演练必须持续打流量，否则 `rate()` 为 NaN 不触发失败判定。
-- 不要把 `VirtualService` 权重交给 Argo CD selfHeal。
+- 不要把 `VirtualService` 权重交给 Argo CD selfHeal（GitOps 流水线在 Application 里用 `ignoreDifferences` 忽略 `route[].weight`）。
 
 ## 6. 操作台
 

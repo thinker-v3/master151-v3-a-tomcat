@@ -17,7 +17,11 @@ DEST="$REPO/pipelines/$NAME"
 if [ -e "$DEST" ]; then
   extra="$(cd "$DEST" && find . -mindepth 1 -maxdepth 1 ! -name '.gitkeep' | head -n 1)"
   [ -n "$extra" ] && { echo "已存在且非空：$DEST"; exit 1; }
-  rm -f "$DEST/.gitkeep"
+  if git -C "$REPO" ls-files --error-unmatch "pipelines/$NAME/.gitkeep" >/dev/null 2>&1; then
+    git -C "$REPO" rm -q -f "pipelines/$NAME/.gitkeep"
+  else
+    rm -f "$DEST/.gitkeep"
+  fi
 fi
 [ -d "$REPO/pipelines/_template" ] || { echo "缺少模板 pipelines/_template"; exit 1; }
 
