@@ -22,7 +22,7 @@ NodePort 全局唯一，新流水线先在此登记再创建：
 | 流水线 | NodePort | 入口 | 版本 | 状态 |
 |---|---|---|---|---|
 | tomcat-1 | 30088 | <http://10.20.50.151:30088/> | v2 | 已部署运行 |
-| tomcat-2 | 30089 | <http://10.20.50.151:30089/> | v1 | 已部署 · GitOps 模式（Argo CD Application `tomcat-2` 纳管） |
+| tomcat-2 | 30089 | <http://10.20.50.151:30089/> | v2 | 已部署 · GitOps 模式（Argo CD Application `tomcat-2` 纳管） |
 | tomcat-3 | 30090 | <http://10.20.50.151:30090/> | — | 空目录占位 · 未部署（目录仅 .gitkeep，端口空闲） |
 
 > 复用空占位目录：直接 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`，脚本会自动清掉 `.gitkeep` 并按模板生成全部文件。

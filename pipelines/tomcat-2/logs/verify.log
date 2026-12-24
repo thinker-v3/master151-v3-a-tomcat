@@ -1,0 +1,28 @@
+# tomcat-2 GitOps 验证记录（2026-12-25）
+
+## 首次引导（commit c8a091b，v1）
+- Gitea 私有仓库 giteaadmin/master151-v3-a-tomcat 创建并推送 main。
+- 151：GITEA_TOKEN=*** bash argocd/scripts/setup-tomcat-2.sh
+  - secret/repo-gitea created（type=git, url=http://10.20.50.151:30085/giteaadmin/master151-v3-a-tomcat.git）
+  - application.argoproj.io/tomcat-2 created
+  - Application: Synced / Healthy, revision c8a091b
+- bootstrap.sh: service/tomcat-2-gateway-istio NodePort 固定 30089；入口返回 版本 v1。
+
+## GitOps 发布 v2（commit 78b7861，只改 git：07-rollout.yaml APP_VERSION=v2 + pipeline.env VERSION=v2）
+- push 到 Gitea/Gitee/GitHub 后未做任何 kubectl/auto-canary 操作。
+- Argo CD 默认轮询约 150s 后自动检测到 78b7861：Synced / Progressing。
+- Rollout 自动金丝雀：
+  - 10% → pause 15s → AnalysisRun tomcat-2-5b9995c757-2-2 Running → Successful
+  - 50% → pause 15s → AnalysisRun tomcat-2-5b9995c757-2-5 Running → Successful
+  - 100% → Rollout Healthy（全程 Argo CD 保持 Synced，ignoreDifferences 生效）
+- 入口 http://10.20.50.151:30089/ 20 次请求全部返回 v2。
+- 最终 Argo CD Application: tomcat-2 Synced / Healthy, revision 78b7861。
+
+## 资源树（由 Argo CD 管理）
+ConfigMap/tomcat-2-root · Namespace/tomcat-2 · Service/tomcat-2 · Service/tomcat-2-canary · Service/tomcat-2-stable
+AnalysisTemplate/tomcat-2-canary-auto · Rollout/tomcat-2 · Gateway/tomcat-2-gateway · Gateway/tomcat-2-gateway-legacy
+VirtualService/tomcat-2-canary — 全部 Synced。
+（Service/tomcat-2-gateway-istio 由 Gateway API 控制器生成，不归 Argo CD 管理，NodePort 由 bootstrap.sh 固定）
+
+## tomcat-1 未受影响
+Rollout tomcat-1: Healthy, v2；http://10.20.50.151:30088/ 返回 v2（脚本模式保持现状）。

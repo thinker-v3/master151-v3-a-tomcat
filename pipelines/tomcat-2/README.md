@@ -11,7 +11,7 @@ master151-v3-a 集群中的第二条 Argo Rollouts 自动金丝雀流水线（�
 | 流水线 / 命名空间 | `tomcat-2` |
 | 纳管模式 | **GitOps**：Argo CD Application `tomcat-2` → Gitea `giteaadmin/master151-v3-a-tomcat` 的 `pipelines/tomcat-2/manifests` |
 | 入口 | NodePort **`30089`** → <http://10.20.50.151:30089/> |
-| 当前版本 | `v1`（`manifests/07-rollout.yaml` 的 `APP_VERSION`） |
+| 当前版本 | `v2`（`manifests/07-rollout.yaml` 的 `APP_VERSION`） |
 | Rollout | `tomcat-2`（3 副本，Argo Rollouts v1.8.3） |
 | 入口网关 | Gateway API `tomcat-2-gateway` + 原生 `tomcat-2-gateway-legacy` → Service `tomcat-2-gateway-istio` |
 | 权重路由 | `VirtualService/tomcat-2-canary`（`primary` 路由，由 Rollouts Istio provider 改写，Argo CD 已忽略权重差异） |

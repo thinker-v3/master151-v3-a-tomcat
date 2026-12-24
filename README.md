@@ -8,7 +8,7 @@ master151-v3-a 集群（K8s v1.38.0 / Istio 1.32.2 ambient / 151–154）上的 
 | 流水线 | 命名空间 | 入口 | 当前版本 | 状态 | 目录 |
 |---|---|---|---|---|---|
 | `tomcat-1` | `tomcat-1` | <http://10.20.50.151:30088/> | `v2` | 已部署 · 自动金丝雀已验证 | [pipelines/tomcat-1](pipelines/tomcat-1/README.md) |
-| `tomcat-2` | `tomcat-2` | <http://10.20.50.151:30089/> | `v1` | 已部署 · **GitOps 模式（Argo CD 纳管）** | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
+| `tomcat-2` | `tomcat-2` | <http://10.20.50.151:30089/> | `v2` | 已部署 · **GitOps 模式（Argo CD 纳管）** | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
 | `tomcat-3` | `tomcat-3` | —（未启用） | — | 空目录占位 · 未部署 | `pipelines/tomcat-3/`（空） |
 
 > 同一集群并存两种纳管模式，便于对照学习：**`tomcat-1` = 脚本/kubectl 模式**（`deploy.sh` + `auto-canary setver` 直接 patch）；**`tomcat-2` = GitOps 模式**（Argo CD Application `tomcat-2` 从 Gitea 同步 `pipelines/tomcat-2/manifests`，改 Git 即发布，selfHeal + prune，VirtualService 权重列入 ignoreDifferences）。`tomcat-3` 仍为空目录占位（仅 `.gitkeep`，NodePort 30090 空闲），需要时执行 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`。
