@@ -10,10 +10,15 @@ NAME="${1:?用法：$0 <name> <nodePort> [version]}"
 PORT="${2:?用法：$0 <name> <nodePort> [version]}"
 VER="${3:-v1}"
 
-[[ "$NAME" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || { echo "非法名称：$NAME（需小写字母/数字/连字符）"; exit 2; }
-[[ "$PORT" =~ ^[0-9]+$ ]] && [ "$PORT" -ge 30000 ] && [ "$PORT" -le 32767 ] || { echo "非法 NodePort：$PORT（30000-32767）"; exit 2; }
+[[ "$NAME" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || { echo "非法名称：${NAME}（需小写字母/数字/连字符）"; exit 2; }
+[[ "$PORT" =~ ^[0-9]+$ ]] && [ "$PORT" -ge 30000 ] && [ "$PORT" -le 32767 ] || { echo "非法 NodePort：${PORT}（30000-32767）"; exit 2; }
 DEST="$REPO/pipelines/$NAME"
-[ -e "$DEST" ] && { echo "已存在：$DEST"; exit 1; }
+# 已存在时：仅含 .gitkeep 的空占位目录可直接复用（如 tomcat-2、tomcat-3），其余拒绝覆盖
+if [ -e "$DEST" ]; then
+  extra="$(cd "$DEST" && find . -mindepth 1 -maxdepth 1 ! -name '.gitkeep' | head -n 1)"
+  [ -n "$extra" ] && { echo "已存在且非空：$DEST"; exit 1; }
+  rm -f "$DEST/.gitkeep"
+fi
 [ -d "$REPO/pipelines/_template" ] || { echo "缺少模板 pipelines/_template"; exit 1; }
 
 mkdir -p "$DEST"/{manifests,scripts,docs,logs}
@@ -44,7 +49,7 @@ if grep -rnE '__[A-Z_]+__' "$DEST" >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "已生成流水线：pipelines/$NAME（NS=$NAME, NodePort=$PORT, VERSION=$VER, URL=http://10.20.50.151:$PORT/）"
+echo "已生成流水线：pipelines/${NAME}（NS=$NAME, NodePort=$PORT, VERSION=$VER, URL=http://10.20.50.151:$PORT/）"
 echo "下一步：部署到 151："
 echo "  scp -r pipelines/$NAME root@10.20.50.151:/root/canary/$NAME"
 echo "  ssh root@10.20.50.151 'bash /root/canary/$NAME/scripts/deploy.sh'"
