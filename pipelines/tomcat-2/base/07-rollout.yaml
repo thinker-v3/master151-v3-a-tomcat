@@ -1,4 +1,6 @@
-# Tomcat-1 由 Argo Rollouts 纳管：Rollout 替代原 Deployment。
+# tomcat-2 由 Argo Rollouts 纳管：Rollout 替代原 Deployment。
+# 本文件为 kustomize base（环境无关）；dev/test/prod 差异（命名空间、副本数、APP_VERSION、APP_ENV）
+# 由 overlays/<env>/kustomization.yaml 的 patch 注入。
 # 流量走 Istio Gateway API 入口网关 + VirtualService（tomcat-2-canary），
 # stable/canary 两个 Service 的 selector 由 Rollouts 控制器自动追加 rollouts-pod-template-hash。
 # 自动金丝雀：10% / 50% 两档权重后由 AnalysisTemplate 依据 Prometheus 指标自动判定，
@@ -83,6 +85,9 @@ spec:
             # 版本标识：页面 index.jsp 会显示该值。发布新版本时改成 v2 并 push 即自动触发金丝雀。
             - name: APP_VERSION
               value: "v2"
+            # 环境标识（dev / test / prod），由 overlays/<env> patch 覆盖
+            - name: APP_ENV
+              value: "prod"
             - name: POD_NAME
               valueFrom:
                 fieldRef:

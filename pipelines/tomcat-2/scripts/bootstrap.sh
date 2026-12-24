@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# tomcat-2 是 GitOps 流水线：清单由 Argo CD Application tomcat-2 从 Git 同步，
-# 本脚本只做 Argo CD 管不到的一次性动作——把 Istio 控制器生成的网关 Service
-# tomcat-2-gateway-istio 的 NodePort 固定为 30089，并做端到端验证。
-# 不要直接 kubectl apply manifests；改清单请改 Git 并 push。
-# 用法：bash pipelines/tomcat-2/scripts/bootstrap.sh
+# tomcat-2（GitOps 模式）：把指定环境的入口网关 Service tomcat-2-gateway-istio 的
+# NodePort 一次性固定（Istio 控制器生成的 Service 不归 Argo CD 管），并验证入口。
+# 用法：ENV=dev|test|prod bash pipelines/tomcat-2/scripts/bootstrap.sh [env]
+#   dev → ns tomcat-2-dev / 30091；test → tomcat-2-test / 30092；prod（默认）→ tomcat-2 / 30089
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-. "$ROOT/pipeline.env"
-GW_SVC="$NAME-gateway-istio"
+. "$ROOT/scripts/env.sh" "${1:-}"
+GW_SVC="$APP-gateway-istio"
 
+echo "=== 环境：$ENV（ns=$NS / NodePort=$NODE_PORT / Argo CD Application=$APP_ARGO）==="
 echo "=== 1. 等待 Argo CD 同步创建 Gateway 及网关 Service $GW_SVC ==="
 for i in $(seq 1 60); do
   kubectl -n "$NS" get svc "$GW_SVC" >/dev/null 2>&1 && break
   sleep 2
 done
-kubectl -n "$NS" get svc "$GW_SVC" >/dev/null 2>&1 || { echo "未找到 $GW_SVC，请先确认 Argo CD Application $NAME 已 Synced"; exit 1; }
+kubectl -n "$NS" get svc "$GW_SVC" >/dev/null 2>&1 || { echo "未找到 $GW_SVC，请先确认 Argo CD Application $APP_ARGO 已 Synced"; exit 1; }
 
 echo "=== 2. 固定网关 NodePort $NODE_PORT ==="
 PORT_IDX=$(kubectl -n "$NS" get svc "$GW_SVC" -o json | python3 -c '
@@ -32,7 +32,7 @@ else
 fi
 
 echo "=== 3. Argo CD 应用状态 ==="
-kubectl -n argocd get application "$NAME" -o custom-columns='NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REV:.status.sync.revision'
+kubectl -n argocd get application "$APP_ARGO" -o custom-columns='NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REV:.status.sync.revision'
 echo "=== 4. 入口访问（$URL）==="
 for i in $(seq 1 10); do
   if curl -fsS --max-time 5 "$URL" | grep -E "版本|Pod"; then break; fi

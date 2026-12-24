@@ -1,6 +1,6 @@
-# Argo CD Application：以 GitOps 模式接管 tomcat-2 金丝雀流水线。
-# 与 tomcat-1（脚本/kubectl 模式）形成对照：清单唯一事实来源是 Git，
-# 改版本只需改 pipelines/tomcat-2/manifests/07-rollout.yaml 的 APP_VERSION 并 push。
+# Argo CD Application：tomcat-2 生产环境（tomcat-2 · prod 环境，GitOps 模式）。
+# 唯一事实来源：Gitea 仓库的 pipelines/tomcat-2/overlays/prod（kustomize overlay → base）。
+# 发布：改 overlays/prod/kustomization.yaml 的 APP_VERSION 并 push，Argo CD 自动 Sync 触发自动金丝雀。
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -10,12 +10,14 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
   labels:
     app.kubernetes.io/part-of: master151-v3-a-tomcat
+    app.kubernetes.io/instance: tomcat-2-prod
+    env: prod
 spec:
   project: default
   source:
     repoURL: http://10.20.50.151:30085/giteaadmin/master151-v3-a-tomcat.git
     targetRevision: main
-    path: pipelines/tomcat-2/manifests
+    path: pipelines/tomcat-2/overlays/prod
   destination:
     server: https://kubernetes.default.svc
     namespace: tomcat-2

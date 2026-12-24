@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # <pipeline> 自动金丝雀操作台（在 10.20.50.151 上执行）。
-# 用法：
+# 用法（ENV=dev|test|prod，默认 prod；也可写 auto-canary.sh dev status）：
 #   auto-canary.sh status              查看 Rollout / AnalysisRun / VirtualService 权重 / ReplicaSet
 #   auto-canary.sh runs                列出历次 AnalysisRun 的指标采样与结论
 #   auto-canary.sh watch [N]           每 5 秒刷新，最多 N 轮（默认 60）
@@ -8,16 +8,16 @@
 #   auto-canary.sh setver <vN>         GitOps 流水线不支持，请改 Git 并 push（Argo CD 自动同步）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-. "$ROOT/pipeline.env"
-NS="$NS"
-ROLLOUT="$NAME"
-URL="${URL:-http://10.20.50.151:$NODE_PORT/}"
+case "${1:-}" in dev|test|prod) ENV="$1"; shift ;; esac
+. "$ROOT/scripts/env.sh" "${ENV:-}"
+ROLLOUT="$APP"
 
 cmd=${1:-status}
 shift || true
 
 case "$cmd" in
   status)
+    echo "=== 环境：$ENV（ns=$NS / 入口 $URL / Argo CD Application=$APP_ARGO）==="
     echo "=== Rollout ($ROLLOUT) ==="
     kubectl -n "$NS" get rollout "$ROLLOUT" -o jsonpath='{.status.phase} step={.status.currentStepIndex} ver={.spec.template.spec.containers[0].env[0].value}{"\n"}'
     echo "=== AnalysisRun ==="
@@ -63,7 +63,7 @@ for m in d.get("status", {}).get("metricResults", []):
     ;;
   setver)
     echo "tomcat-2 是 GitOps 流水线（Argo CD 管理）：直接 patch 会被 selfHeal 还原。" >&2
-    echo "请修改 manifests/07-rollout.yaml 的 APP_VERSION（及 pipeline.env 的 VERSION），git commit/push，由 Argo CD 自动同步触发金丝雀。" >&2
+    echo "请修改 pipelines/tomcat-2/overlays/$ENV/kustomization.yaml 的 APP_VERSION（及 pipeline.env 的 ${ENV^^}_VERSION），git commit/push，由 Argo CD 自动同步触发金丝雀。" >&2
     exit 1
     ;;
   *)

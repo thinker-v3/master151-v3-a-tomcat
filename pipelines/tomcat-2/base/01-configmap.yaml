@@ -12,6 +12,7 @@ data:
       String pod = System.getenv("POD_NAME");
       String node = System.getenv("NODE_NAME");
       String version = System.getenv("APP_VERSION");
+      String env = System.getenv("APP_ENV");
     %>
     <!doctype html>
     <html lang="zh-CN">
@@ -33,10 +34,10 @@ data:
         <h1>tomcat-2</h1>
         <div class="sub">master151-v3-a · Kubernetes CI/CD 实验工作负载</div>
         <div class="row"><span class="k">状态</span><span class="v ok">RUNNING</span></div>
+        <div class="row"><span class="k">环境</span><span class="v"><%= env %></span></div>
         <div class="row"><span class="k">版本</span><span class="v"><%= version %></span></div>
         <div class="row"><span class="k">Pod</span><span class="v"><%= pod %></span></div>
         <div class="row"><span class="k">Node</span><span class="v"><%= node %></span></div>
-        <div class="row"><span class="k">访问地址</span><span class="v">http://10.20.50.151:30089/</span></div>
       </main>
     </body>
     </html>

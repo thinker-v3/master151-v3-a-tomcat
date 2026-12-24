@@ -15,14 +15,14 @@ auto-canary tomcat-1 traffic 100
 
 ## 2. GitOps 同步实验（tomcat-2 样板）
 
-`tomcat-2` 已由 Argo CD Application `tomcat-2` 纳管（Gitea 仓库 `giteaadmin/master151-v3-a-tomcat` 的 `pipelines/tomcat-2/manifests`，automated + selfHeal + prune）；引导与排查见 [argocd/docs/GITOPS.md](../argocd/docs/GITOPS.md)。要点：
+`tomcat-2` 已由 Argo CD Application `tomcat-2` 纳管（Gitea 仓库 `giteaadmin/master151-v3-a-tomcat` 的 `pipelines/tomcat-2/overlays/prod`，automated + selfHeal + prune）；引导与排查见 [argocd/docs/GITOPS.md](../argocd/docs/GITOPS.md)。要点：
 
 - Repository：Gitea `http://10.20.50.151:30085/giteaadmin/master151-v3-a-tomcat.git`（凭据在 Secret `argocd/repo-gitea`）
 - Revision：`main`；Path：`pipelines/<name>/manifests`；Destination namespace：`<name>`
 - `ignoreDifferences`：必须忽略 `networking.istio.io/VirtualService` 的 `.spec.http[].route[].weight`，否则 selfHeal 会把金丝雀权重还原成 100/0
 - 网关 Service `<name>-gateway-istio` 由 Istio 生成、不归 Argo CD 管，NodePort 用 `pipelines/<name>/scripts/bootstrap.sh` 一次性固定
 
-修改 `pipelines/tomcat-2/manifests/07-rollout.yaml` 的 `APP_VERSION` 并 push 到 Gitea，Argo CD 自动 Sync 后 Rollout 进入 10% → 分析 → 50% → 分析 → 100%。回滚用 `git revert` + push。
+修改 `pipelines/tomcat-2/overlays/prod/kustomization.yaml` 的 `APP_VERSION` 并 push 到 Gitea，Argo CD 自动 Sync 后 Rollout 进入 10% → 分析 → 50% → 分析 → 100%。回滚用 `git revert` + push。
 
 ## 3. CI 构建实验
 
@@ -37,7 +37,7 @@ docker push your-registry/tomcat-2:$(git rev-parse --short HEAD)
 ```
 
 - 脚本模式：把 `pipelines/tomcat-1/manifests/07-rollout.yaml` 的镜像改为构建产物后 `kubectl apply`。
-- GitOps 模式：把 `pipelines/tomcat-2/manifests/07-rollout.yaml` 的镜像改为构建产物，commit + push 到 Gitea，由 Argo CD 自动同步并触发自动金丝雀。
+- GitOps 模式：把 `pipelines/tomcat-2/overlays/prod/kustomization.yaml` 的镜像改为构建产物，commit + push 到 Gitea，由 Argo CD 自动同步并触发自动金丝雀。
 
 ## 4. 自动金丝雀与回滚
 

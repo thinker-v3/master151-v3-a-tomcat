@@ -1,6 +1,6 @@
 # 金丝雀 L7 流量入口（两段配合，使用同一组 Envoy 网关 Pod）：
 # 1) Gateway API Gateway（gatewayClassName: istio）负责拉起网关 Deployment/Service，
-#    控制器自动创建的 Service tomcat-2-gateway-istio 由 scripts/deploy.sh 固定为 NodePort 30089，
+#    控制器自动创建的 Service tomcat-2-gateway-istio 由 scripts/bootstrap.sh 按环境固定 NodePort，
 #    保证原有访问地址 http://10.20.50.151:30089/ 不变。
 # 2) Istio 原生 Gateway 按 label 选中同一组网关 Pod，供 VirtualService 绑定；
 #    Argo Rollouts v1.8.3 原生 Istio provider 通过改写 VirtualService 权重实现金丝雀，

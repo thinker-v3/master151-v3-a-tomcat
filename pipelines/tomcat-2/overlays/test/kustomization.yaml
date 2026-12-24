@@ -1,0 +1,22 @@
+# tomcat-2 / test overlay（测试环境：命名空间 tomcat-2-test、NodePort 30092（Argo CD Application tomcat-2-test））
+# 渲染：kubectl kustomize pipelines/tomcat-2/overlays/test
+# 发布：改本目录 kustomization.yaml 的 APP_VERSION 并 push（Argo CD 自动同步 → 自动金丝雀）
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tomcat-2-test
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: Rollout
+      name: tomcat-2
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: "v2"
+      - op: replace
+        path: /spec/template/spec/containers/0/env/1/value
+        value: "test"

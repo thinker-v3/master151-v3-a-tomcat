@@ -1,0 +1,22 @@
+# tomcat-2 / prod overlay（生产环境：保持现网命名空间 tomcat-2 与 NodePort 30089（Argo CD Application tomcat-2））
+# 渲染：kubectl kustomize pipelines/tomcat-2/overlays/prod
+# 发布：改本目录 kustomization.yaml 的 APP_VERSION 并 push（Argo CD 自动同步 → 自动金丝雀）
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tomcat-2
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: Rollout
+      name: tomcat-2
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: "v2"
+      - op: replace
+        path: /spec/template/spec/containers/0/env/1/value
+        value: "prod"

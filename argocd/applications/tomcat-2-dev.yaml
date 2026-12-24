@@ -1,0 +1,36 @@
+# Argo CD Application：tomcat-2 开发环境（tomcat-2 · dev 环境，GitOps 模式）。
+# 唯一事实来源：Gitea 仓库的 pipelines/tomcat-2/overlays/dev（kustomize overlay → base）。
+# 发布：改 overlays/dev/kustomization.yaml 的 APP_VERSION 并 push，Argo CD 自动 Sync 触发自动金丝雀。
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tomcat-2-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/part-of: master151-v3-a-tomcat
+    app.kubernetes.io/instance: tomcat-2-dev
+    env: dev
+spec:
+  project: default
+  source:
+    repoURL: http://10.20.50.151:30085/giteaadmin/master151-v3-a-tomcat.git
+    targetRevision: main
+    path: pipelines/tomcat-2/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tomcat-2-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ApplyOutOfSyncOnly=true
+  ignoreDifferences:
+    # VirtualService 的 stable/canary 权重由 Argo Rollouts 控制器按金丝雀步骤实时改写，
+    # 不忽略的话 Argo CD 会认为 OutOfSync 并把权重还原成 Git 里的 100/0。
+    - group: networking.istio.io
+      kind: VirtualService
+      jqPathExpressions:
+        - .spec.http[].route[].weight
