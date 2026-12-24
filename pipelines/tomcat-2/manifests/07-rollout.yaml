@@ -82,7 +82,7 @@ spec:
           env:
             # 版本标识：页面 index.jsp 会显示该值。发布新版本时改成 v2 并 push 即自动触发金丝雀。
             - name: APP_VERSION
-              value: "v1"
+              value: "v2"
             - name: POD_NAME
               valueFrom:
                 fieldRef:
