@@ -1,0 +1,8 @@
+# tomcat-1 重构后回归核对（2026-12-25，master151-v3-a / 151）
+
+- 目录迁移：manifests/ → pipelines/tomcat-1/manifests/（仅注释与 part-of 标签由 master151-v3-a-tomcat-1 更新为 master151-v3-a-tomcat，资源内容未变，未重新 apply 集群）
+- 旧 baseline/02-deployment.yaml → pipelines/tomcat-1/baseline/；旧 argo-rollouts/logs/*.log → pipelines/tomcat-1/logs/
+- Rollout tomcat-1：Healthy，step=7，APP_VERSION=v2
+- VirtualService tomcat-1-canary：tomcat-1-stable tomcat-1-canary => 100 0
+- 入口 http://10.20.50.151:30088/ 正常返回 v2；网关 Service NodePort 仍为 30088
+- 多流水线操作台 auto-canary tomcat-1 status/watch/runs/traffic/setver 可用；auto-canary list 列出 tomcat-1/2/3
