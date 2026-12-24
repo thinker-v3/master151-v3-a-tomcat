@@ -1,42 +1,42 @@
 # Tomcat-1 由 Argo Rollouts 纳管：Rollout 替代原 Deployment。
-# 流量走 Istio Gateway API 入口网关 + VirtualService（tomcat-1-canary），
+# 流量走 Istio Gateway API 入口网关 + VirtualService（tomcat-2-canary），
 # stable/canary 两个 Service 的 selector 由 Rollouts 控制器自动追加 rollouts-pod-template-hash。
 # 自动金丝雀：10% / 50% 两档权重后由 AnalysisTemplate 依据 Prometheus 指标自动判定，
 # 通过自动推进，失败自动 abort 回滚到 stable。
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
-  name: tomcat-1
-  namespace: tomcat-1
+  name: tomcat-2
+  namespace: tomcat-2
   labels:
-    app: tomcat-1
+    app: tomcat-2
 spec:
   replicas: 3
   revisionHistoryLimit: 5
   selector:
     matchLabels:
-      app: tomcat-1
+      app: tomcat-2
   strategy:
     canary:
-      canaryService: tomcat-1-canary
-      stableService: tomcat-1-stable
+      canaryService: tomcat-2-canary
+      stableService: tomcat-2-stable
       trafficRouting:
         istio:
           virtualServices:
-            - name: tomcat-1-canary
+            - name: tomcat-2-canary
               routes:
                 - primary
-      # 短暂 pause 只为让 waypoint 产生指标样本；通过则自动推进，失败自动回滚。
+      # 短暂 pause 只为让入口网关产生指标样本；通过则自动推进，失败自动回滚。
       # 阈值在 analysis step 的 args 中显式传入，演练时可只改这里。
       steps:
         - setWeight: 10
         - pause: {duration: 15s}
         - analysis:
             templates:
-              - templateName: tomcat-1-canary-auto
+              - templateName: tomcat-2-canary-auto
             args:
               - name: canary-service
-                value: tomcat-1-canary
+                value: tomcat-2-canary
               - name: error-threshold
                 value: "0.05"
               - name: latency-threshold
@@ -45,10 +45,10 @@ spec:
         - pause: {duration: 15s}
         - analysis:
             templates:
-              - templateName: tomcat-1-canary-auto
+              - templateName: tomcat-2-canary-auto
             args:
               - name: canary-service
-                value: tomcat-1-canary
+                value: tomcat-2-canary
               - name: error-threshold
                 value: "0.05"
               - name: latency-threshold
@@ -57,7 +57,7 @@ spec:
   template:
     metadata:
       labels:
-        app: tomcat-1
+        app: tomcat-2
       annotations:
         prometheus.io/scrape: "false"
     spec:
@@ -70,7 +70,7 @@ spec:
                   matchExpressions:
                     - key: app
                       operator: In
-                      values: [tomcat-1]
+                      values: [tomcat-2]
                 topologyKey: kubernetes.io/hostname
       containers:
         - name: tomcat
@@ -118,4 +118,4 @@ spec:
       volumes:
         - name: root-app
           configMap:
-            name: tomcat-1-root
+            name: tomcat-2-root

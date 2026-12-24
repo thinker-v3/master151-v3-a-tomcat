@@ -9,5 +9,5 @@ echo "=== kubectl 插件 ==="
 kubectl argo rollouts version --short
 echo "=== 指标 Service ==="
 kubectl -n argo-rollouts get svc argo-rollouts-metrics
-echo "=== Rollout 状态 ==="
-kubectl -n tomcat-1 get rollout,analysisrun -o wide 2>/dev/null || true
+echo "=== 已纳管 Rollout（全部命名空间）==="
+kubectl get rollout.argoproj.io -A -o wide 2>/dev/null || true

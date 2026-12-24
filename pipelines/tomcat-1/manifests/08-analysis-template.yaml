@@ -1,4 +1,4 @@
-# 自动金丝雀判定模板：用 waypoint Envoy 上报的 canary 请求指标决定是否推进/回滚。
+# 自动金丝雀判定模板：用入口网关 Envoy 上报的 canary 请求指标决定是否推进/回滚。
 # 数据源：istio-system 命名空间的 Prometheus（Service prometheus-server:80）。
 # 判定逻辑：任一 metric 触发 failureCondition 即判定失败，Rollout 自动 abort 并回滚到 stable。
 # 阈值通过 args 暴露，便于在 Rollout 的 analysis step 中覆盖（演练时可临时调严）。

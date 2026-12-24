@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# 多流水线自动金丝雀统一操作台（在 151 上安装到 /usr/local/bin/auto-canary）。
+# 用法：
+#   auto-canary list                     列出已部署的流水线
+#   auto-canary <name> <cmd> [args]      对指定流水线执行 status|runs|watch|traffic|setver
+# 兼容旧用法（单流水线默认 tomcat-1）：
+#   auto-canary status || runs || watch [N] || traffic [N] || setver <vN>
+set -euo pipefail
+BASE="${CANARY_BASE:-/root/canary}"
+cmd="${1:-list}"
+
+case "$cmd" in
+  list|ls)
+    for d in "$BASE"/*/; do
+      [ -f "$d/pipeline.env" ] || continue
+      n=$(basename "$d")
+      . "$d/pipeline.env"
+      printf '%-12s ns=%-12s url=%s\n' "$n" "$NS" "$URL"
+    done
+    ;;
+  -h|--help|help)
+    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  *)
+    if [ -d "$BASE/$cmd" ] && [ -x "$BASE/$cmd/scripts/auto-canary.sh" ]; then
+      name="$cmd"; shift
+      exec bash "$BASE/$name/scripts/auto-canary.sh" "$@"
+    fi
+    # 兼容：未指定流水线名的旧用法，默认第一条（tomcat-1）
+    if [ -x "$BASE/tomcat-1/scripts/auto-canary.sh" ]; then
+      exec bash "$BASE/tomcat-1/scripts/auto-canary.sh" "$@"
+    fi
+    echo "未找到流水线：$cmd；可用：auto-canary list" >&2
+    exit 2
+    ;;
+esac

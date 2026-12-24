@@ -1,0 +1,37 @@
+# 金丝雀专用 Service：selector 只写 app=__NAME__，
+# Argo Rollouts 控制器会自动追加 rollouts-pod-template-hash=<RS hash>，
+# 使 __NAME__-stable 只选稳定版本、__NAME__-canary 只选金丝雀版本。
+# 原 Service/__NAME__ 保留为稳定入口标识（ClusterIP），外部入口由 __NAME__-gateway（NodePort __NODE_PORT__）提供。
+apiVersion: v1
+kind: Service
+metadata:
+  name: __NAME__-stable
+  namespace: __NAME__
+  labels:
+    app: __NAME__
+spec:
+  type: ClusterIP
+  selector:
+    app: __NAME__
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: __NAME__-canary
+  namespace: __NAME__
+  labels:
+    app: __NAME__
+spec:
+  type: ClusterIP
+  selector:
+    app: __NAME__
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

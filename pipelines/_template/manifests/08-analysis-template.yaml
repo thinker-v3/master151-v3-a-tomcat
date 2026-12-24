@@ -1,0 +1,54 @@
+# 自动金丝雀判定模板：用入口网关 Envoy 上报的 canary 请求指标决定是否推进/回滚。
+# 数据源：istio-system 命名空间的 Prometheus（Service prometheus-server:80）。
+# 判定逻辑：任一 metric 触发 failureCondition 即判定失败，Rollout 自动 abort 并回滚到 stable。
+# 阈值通过 args 暴露，便于在 Rollout 的 analysis step 中覆盖（演练时可临时调严）。
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: __NAME__-canary-auto
+  namespace: __NAME__
+  labels:
+    app: __NAME__
+spec:
+  args:
+    - name: canary-service
+      value: __NAME__-canary
+    - name: error-threshold
+      value: "0.05"
+    - name: latency-threshold
+      value: "2000"
+  metrics:
+    - name: canary-5xx-rate
+      initialDelay: 10s
+      interval: 10s
+      count: 3
+      failureLimit: 0
+      provider:
+        prometheus:
+          address: http://prometheus-server.istio-system.svc.cluster.local
+          query: |
+            (
+              sum(rate(istio_requests_total{destination_service_name="{{args.canary-service}}",response_code=~"5.."}[1m]))
+              or vector(0)
+            )
+            /
+            (
+              sum(rate(istio_requests_total{destination_service_name="{{args.canary-service}}"}[1m]))
+              or vector(1)
+            )
+      failureCondition: "result[0] > {{args.error-threshold}}"
+
+    - name: canary-p95-latency
+      initialDelay: 10s
+      interval: 10s
+      count: 3
+      failureLimit: 0
+      provider:
+        prometheus:
+          address: http://prometheus-server.istio-system.svc.cluster.local
+          query: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (rate(istio_request_duration_milliseconds_bucket{destination_service_name="{{args.canary-service}}"}[1m]))
+            ) or vector(0)
+      failureCondition: "result[0] > {{args.latency-threshold}}"

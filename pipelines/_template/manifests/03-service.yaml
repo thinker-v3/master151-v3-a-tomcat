@@ -1,0 +1,18 @@
+# 原始业务 Service：改为 ClusterIP，仅作为稳定入口标识保留，
+# 外部访问统一由 __NAME__-gateway（NodePort __NODE_PORT__）经 VirtualService 权重切分进入。
+apiVersion: v1
+kind: Service
+metadata:
+  name: __NAME__
+  namespace: __NAME__
+  labels:
+    app: __NAME__
+spec:
+  type: ClusterIP
+  selector:
+    app: __NAME__
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

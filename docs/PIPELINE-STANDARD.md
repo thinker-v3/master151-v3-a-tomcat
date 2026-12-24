@@ -1,0 +1,97 @@
+# 金丝雀流水线规范（master151-v3-a-tomcat）
+
+## 1. 命名规范
+
+| 对象 | 规则 | 示例 |
+|---|---|---|
+| 流水线名 / 目录名 | `<name>`：小写字母/数字/连字符，与命名空间同名 | `tomcat-1`、`tomcat-2`、`tomcat-3` |
+| 命名空间 | 与流水线名一致，标签 `istio.io/dataplane-mode: ambient` | `tomcat-2` |
+| Rollout | 与流水线名一致 | `tomcat-2` |
+| Service | `<name>`（ClusterIP 标识）、`<name>-stable`、`<name>-canary` | `tomcat-2-stable` |
+| Gateway | Gateway API `<name>-gateway` + Istio 原生 `<name>-gateway-legacy` | `tomcat-2-gateway` |
+| 网关 Service | 控制器生成 `<name>-gateway-istio`（NodePort 由 deploy.sh 固定） | 端口 `30089` |
+| VirtualService | `<name>-canary`（`primary` 路由） | `tomcat-2-canary` |
+| AnalysisTemplate | `<name>-canary-auto` | `tomcat-2-canary-auto` |
+| ConfigMap | `<name>-root` | `tomcat-2-root` |
+| 统一标签 | `app: <name>`；Namespace 额外 `app.kubernetes.io/part-of: master151-v3-a-tomcat` | — |
+
+## 2. 端口与流水线登记
+
+NodePort 全局唯一，新流水线先在此登记再创建：
+
+| 流水线 | NodePort | 入口 | 版本 |
+|---|---|---|---|
+| tomcat-1 | 30088 | <http://10.20.50.151:30088/> | v2 |
+| tomcat-2 | 30089 | <http://10.20.50.151:30089/> | v1 |
+| tomcat-3 | 30090 | <http://10.20.50.151:30090/> | v1 |
+
+已占用端口：30081 Kiali、30082/30083 Argo CD、30085/30086 Gitea、31234 Hubble UI、32124 tomcat-1 网关 15021。
+下一个可用建议值：`30091` 起递增。
+
+## 3. 目录规范（每条流水线必须齐全）
+
+```text
+pipelines/<name>/
+├── README.md            必填：速查卡（入口/版本/清单/命令）
+├── pipeline.env         必填：NAME / NS / NODE_PORT / VERSION / URL，脚本只从这里取参
+├── manifests/
+│   ├── 00-namespace.yaml          命名空间 + ambient 标签
+│   ├── 01-configmap.yaml          index.jsp（页面展示版本/Pod/节点）
+│   ├── 03-service.yaml            <name>（ClusterIP 稳定标识）
+│   ├── 04-canary-services.yaml    <name>-stable / <name>-canary
+│   ├── 05-gateway.yaml            Gateway API + 原生 Gateway
+│   ├── 06-virtualservice.yaml     <name>-canary（primary 路由 100/0）
+│   ├── 07-rollout.yaml            Rollout（10%→pause→analysis→50%→…→100%）
+│   └── 08-analysis-template.yaml  5xx>5% 或 P95>2000ms 判失败
+├── scripts/
+│   ├── deploy.sh         部署/重配整条流水线（含固定 NodePort）
+│   ├── verify.sh         端到端验证（状态/权重/入口版本分布）
+│   └── auto-canary.sh    操作台 status|runs|watch|traffic|setver
+├── docs/AUTO_CANARY.md   本流水线方案、发布与回滚演练
+└── logs/                 操作与验证日志
+```
+
+- 编号 `02` 预留给历史基线 Deployment（仅 tomcat-1 归档于 `baseline/`，其余流水线不需要）。
+- 平台组件（控制器安装）放 `argo-rollouts/`，**不要**放任何单条流水线逻辑。
+- 流水线之间不共享清单，改一条不影响其他流水线。
+
+## 4. 新增流水线流程
+
+```bash
+# 1) 生成（在本地仓库根目录）
+bash scripts/new-pipeline.sh tomcat-4 30091 v1
+# 2) 检查并更新本文件与根 README 的流水线清单
+# 3) 提交推送（先 pull 再 push）
+# 4) 同步到 151 并部署
+scp -r pipelines/tomcat-4 root@10.20.50.151:/root/canary/tomcat-4
+ssh root@10.20.50.151 'bash /root/canary/tomcat-4/scripts/deploy.sh'
+# 5) 验证
+ssh root@10.20.50.151 'bash /root/canary/tomcat-4/scripts/verify.sh'
+```
+
+`new-pipeline.sh` 会自动校验名称/端口合法性、替换占位符并检查是否有残留占位符。
+
+## 5. 发布与回滚约定
+
+- 版本发布：改 `manifests/07-rollout.yaml` 的 `APP_VERSION` 与 `pipeline.env` 的 `VERSION`，apply/GitOps 同步即自动金丝雀。
+- 阈值在 Rollout analysis step 的 `args` 中传入（`error-threshold` 默认 `0.05`、`latency-threshold` 默认 `2000`）。
+- 失败自动 abort：Rollout `Degraded`，VS 权重回 stable 100%，恢复阈值与版本后重新 apply 回到 `Healthy`。
+- 演练必须持续打流量，否则 `rate()` 为 NaN 不触发失败判定。
+- 不要把 `VirtualService` 权重交给 Argo CD selfHeal。
+
+## 6. 操作台
+
+`scripts/auto-canary` 安装到 151 的 `/usr/local/bin/auto-canary`，按 `/root/canary/<name>/pipeline.env` 发现流水线：
+
+```bash
+auto-canary list
+auto-canary <name> status|runs|watch [N]|traffic [N]|setver <vN>
+```
+
+部署流水线时同步更新操作台与脚本：
+
+```bash
+ssh root@10.20.50.151 'mkdir -p /root/canary'
+scp scripts/auto-canary root@10.20.50.151:/usr/local/bin/auto-canary
+scp -r pipelines/tomcat-4 root@10.20.50.151:/root/canary/tomcat-4
+```

@@ -1,0 +1,29 @@
+# 金丝雀流量权重：VirtualService 绑定 Gateway API 入口网关 tomcat-3-gateway。
+# stable/canary 权重由 Argo Rollouts 控制器（Istio provider）按 canary steps 实时改写，
+# 100/0 表示全量稳定版本。不要手工长期改权重，也不要交给 Argo CD selfHeal。
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: tomcat-3-canary
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - tomcat-3-gateway-legacy
+  http:
+    # route 名 primary 与 Rollout trafficRouting.istio.virtualServices.routes 对应
+    - name: primary
+      route:
+        - destination:
+            host: tomcat-3-stable
+            port:
+              number: 8080
+          weight: 100
+        - destination:
+            host: tomcat-3-canary
+            port:
+              number: 8080
+          weight: 0

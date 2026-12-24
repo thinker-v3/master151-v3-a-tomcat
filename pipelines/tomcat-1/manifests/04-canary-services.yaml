@@ -1,7 +1,7 @@
 # 金丝雀专用 Service：selector 只写 app=tomcat-1，
 # Argo Rollouts 控制器会自动追加 rollouts-pod-template-hash=<RS hash>，
 # 使 tomcat-1-stable 只选稳定版本、tomcat-1-canary 只选金丝雀版本。
-# 原 Service/tomcat-1（NodePort 30088）保留作为流量入口并挂载 waypoint。
+# 原 Service/tomcat-1 保留为稳定入口标识（ClusterIP），外部入口由 tomcat-1-gateway（NodePort 30088）提供。
 apiVersion: v1
 kind: Service
 metadata:
