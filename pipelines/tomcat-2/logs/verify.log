@@ -26,3 +26,10 @@ VirtualService/tomcat-2-canary — 全部 Synced。
 
 ## tomcat-1 未受影响
 Rollout tomcat-1: Healthy, v2；http://10.20.50.151:30088/ 返回 v2（脚本模式保持现状）。
+
+## 多环境 kustomize 标准改造（commit 3595019）
+- 目录：base/（环境无关清单）+ overlays/{prod,test,dev}/kustomization.yaml（namespace、replicas、APP_VERSION、APP_ENV patch）。
+- 环境矩阵：prod ns=tomcat-2 / 30089 / 3 副本；test ns=tomcat-2-test / 30092 / 2 副本；dev ns=tomcat-2-dev / 30091 / 1 副本。
+- kubectl kustomize 渲染校验：三个 overlay Namespace 名随 namespace 字段正确改写为 tomcat-2 / tomcat-2-test / tomcat-2-dev。
+- Argo CD：Application tomcat-2 路径改为 overlays/prod；新增 tomcat-2-test、tomcat-2-dev；三次 Synced/Healthy。
+- 入口验证：30089/30092/30091 均返回 v2，页面“环境”字段分别为 prod/test/dev；“版本”均 v2。

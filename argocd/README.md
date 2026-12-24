@@ -9,14 +9,14 @@ master151-v3-a 集群的 Argo CD v3.6.7（命名空间 `argocd`，NodePort 30082
 | 账号 / 密码 | `admin` / `huzhaofeng1234` |
 | Gitea（Git 源） | <http://10.20.50.151:30085/> · `giteaadmin` / `Gitea@2026` |
 | 演练仓库 | `giteaadmin/master151-v3-a-tomcat`（私有） |
-| 已纳管应用 | `tomcat-2`（Application 名 = 流水线名） |
+| 已纳管应用 | `tomcat-2`（prod，ns `tomcat-2`，30089）· `tomcat-2-test`（ns `tomcat-2-test`，30092）· `tomcat-2-dev`（ns `tomcat-2-dev`，30091）—— 分别同步 `pipelines/tomcat-2/overlays/{prod,test,dev}` |
 
 ## 目录
 
 ```text
 argocd/
 ├── README.md                            本说明
-├── applications/tomcat-2.yaml           Application 清单（repo/path/自动同步/ignoreDifferences）
+├── applications/{tomcat-2,tomcat-2-test,tomcat-2-dev}.yaml  三个环境的 Application 清单
 ├── manifests/repo-gitea.example.yaml    仓库凭据 Secret 示例（真实 token 不落 Git）
 ├── scripts/setup-tomcat-2.sh            在 151 上一次性引导（凭据 → Application → 等待 → NodePort）
 ├── docs/GITOPS.md                       脚本模式 vs GitOps 模式对照与发布/回滚流程
