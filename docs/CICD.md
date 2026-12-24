@@ -1,6 +1,6 @@
 # CI/CD 实验路线
 
-当前仓库以**多金丝雀流水线**组织：每条流水线位于 `pipelines/<name>/`。当前仅 `tomcat-1` 在集群中由 Argo Rollouts 纳管为自动金丝雀（方案见 [../pipelines/tomcat-1/docs/AUTO_CANARY.md](../pipelines/tomcat-1/docs/AUTO_CANARY.md)）；`tomcat-2`、`tomcat-3` 仅在仓库保留空目录占位（仅 `.gitkeep`）、未部署（集群命名空间与 30089/30090 端口已删除），需要时用 `scripts/new-pipeline.sh` 从模板生成后再部署。规范见 [PIPELINE-STANDARD.md](PIPELINE-STANDARD.md)。
+当前仓库以**多金丝雀流水线**组织：每条流水线位于 `pipelines/<name>/`，各自维护 `manifests/`、`scripts/`、`app/`（自己的 `Dockerfile` + `index.jsp`）。当前 `tomcat-1` 为**脚本/kubectl 模式**（30088，[说明](../pipelines/tomcat-1/docs/AUTO_CANARY.md)），`tomcat-2` 为 **GitOps 模式**（30089，Argo CD Application `tomcat-2` 从 Gitea 同步，[说明](../pipelines/tomcat-2/docs/AUTO_CANARY.md)）；`tomcat-3` 仍为空目录占位。规范见 [PIPELINE-STANDARD.md](PIPELINE-STANDARD.md)。
 
 ## 1. 验证应用（以 tomcat-1 为例）
 
@@ -11,31 +11,33 @@ auto-canary tomcat-1 status
 auto-canary tomcat-1 traffic 100
 ```
 
-连续访问页面，可以观察 stable/canary 两个 ReplicaSet 的版本分布。其余流水线（tomcat-2→30089、tomcat-3→30090）目前为空目录占位未部署，启用后同理操作。
+连续访问页面，可以观察 stable/canary 两个 ReplicaSet 的版本分布。tomcat-2（30089，GitOps）可用 `curl http://10.20.50.151:30089/` 与 `auto-canary tomcat-2 status` 验证；tomcat-3（30090）目前为空目录占位未部署。
 
-## 2. GitOps 同步实验
+## 2. GitOps 同步实验（tomcat-2 样板）
 
-在 Argo CD 中为每条流水线创建 Application（注意不要 selfHeal `VirtualService` 的权重）：
+`tomcat-2` 已由 Argo CD Application `tomcat-2` 纳管（Gitea 仓库 `giteaadmin/master151-v3-a-tomcat` 的 `pipelines/tomcat-2/manifests`，automated + selfHeal + prune）；引导与排查见 [argocd/docs/GITOPS.md](../argocd/docs/GITOPS.md)。要点：
 
-- Repository：本仓库的 Gitee 或 GitHub 地址
-- Revision：`main`
-- Path：`pipelines/<name>/manifests`（如 `pipelines/tomcat-1/manifests`）
-- Destination server：`https://kubernetes.default.svc`
-- Destination namespace：`<name>`
-- `ignoreDifferences`：忽略 `networking.istio.io/VirtualService` 的 `.spec.http[].route[].weight`
+- Repository：Gitea `http://10.20.50.151:30085/giteaadmin/master151-v3-a-tomcat.git`（凭据在 Secret `argocd/repo-gitea`）
+- Revision：`main`；Path：`pipelines/<name>/manifests`；Destination namespace：`<name>`
+- `ignoreDifferences`：必须忽略 `networking.istio.io/VirtualService` 的 `.spec.http[].route[].weight`，否则 selfHeal 会把金丝雀权重还原成 100/0
+- 网关 Service `<name>-gateway-istio` 由 Istio 生成、不归 Argo CD 管，NodePort 用 `pipelines/<name>/scripts/bootstrap.sh` 一次性固定
 
-修改 `pipelines/<name>/manifests/07-rollout.yaml` 的 `APP_VERSION` 并推送后同步，Rollout 自动进入 10% → 分析 → 50% → 分析 → 100%。
+修改 `pipelines/tomcat-2/manifests/07-rollout.yaml` 的 `APP_VERSION` 并 push 到 Gitea，Argo CD 自动 Sync 后 Rollout 进入 10% → 分析 → 50% → 分析 → 100%。回滚用 `git revert` + push。
 
 ## 3. CI 构建实验
 
-公共示例应用 `app/`（`Dockerfile` + `index.jsp`）提供自定义镜像基础：
+每条流水线自带应用目录 `pipelines/<name>/app/`（`Dockerfile` + `index.jsp`），不再共享仓库根 `app/`：
 
 ```bash
-docker build -t your-registry/tomcat-1:$(git rev-parse --short HEAD) app
-docker push your-registry/tomcat-1:$(git rev-parse --short HEAD)
+# tomcat-1（脚本模式）
+docker build -t your-registry/tomcat-1:$(git rev-parse --short HEAD) pipelines/tomcat-1/app
+# tomcat-2（GitOps 模式）
+docker build -t your-registry/tomcat-2:$(git rev-parse --short HEAD) pipelines/tomcat-2/app
+docker push your-registry/tomcat-2:$(git rev-parse --short HEAD)
 ```
 
-把对应流水线 `manifests/07-rollout.yaml` 中的镜像改为构建产物，即可验证 CI/CD 的镜像交付链路与自动金丝雀。
+- 脚本模式：把 `pipelines/tomcat-1/manifests/07-rollout.yaml` 的镜像改为构建产物后 `kubectl apply`。
+- GitOps 模式：把 `pipelines/tomcat-2/manifests/07-rollout.yaml` 的镜像改为构建产物，commit + push 到 Gitea，由 Argo CD 自动同步并触发自动金丝雀。
 
 ## 4. 自动金丝雀与回滚
 

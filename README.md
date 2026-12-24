@@ -18,7 +18,6 @@ master151-v3-a 集群（K8s v1.38.0 / Istio 1.32.2 ambient / 151–154）上的 
 ```text
 master151-v3-a-tomcat/
 ├── README.md                    本总览与流水线索引
-├── app/                         公共示例应用（Dockerfile + index.jsp，供 CI 构建自定义镜像）
 ├── argo-rollouts/               平台组件：Argo Rollouts 控制器安装（集群级，只需一次）
 │   ├── README.md · manifests/rollouts-1.8.3.yaml · scripts/{prep,deploy,verify}.sh
 │   └── docs/INSTALL.md · logs/
@@ -47,12 +46,14 @@ pipelines/<name>/
 ├── pipeline.env       参数：NAME / NS / NODE_PORT / VERSION / URL
 ├── manifests/         00-namespace 01-configmap 03-service 04-canary-services
 │                      05-gateway 06-virtualservice 07-rollout 08-analysis-template
+├── app/               本流水线自己的应用（Dockerfile + index.jsp，供该流水线 CI 构建自定义镜像）
 ├── scripts/           deploy.sh · verify.sh · auto-canary.sh（GitOps 流水线用 bootstrap.sh 替代 deploy.sh）
 ├── docs/AUTO_CANARY.md
 └── logs/
 ```
 
 > `02` 号位保留给历史基线 Deployment（仅 `pipelines/tomcat-1/baseline/02-deployment.yaml` 留存，勿 apply）。
+> 应用文件按流水线隔离：`pipelines/<name>/app/`（由模板 `pipelines/_template/app/` 生成），不再共享仓库根 `app/`；改哪条流水线的应用就改哪条自己的 `app/`。
 
 ## 快速开始
 

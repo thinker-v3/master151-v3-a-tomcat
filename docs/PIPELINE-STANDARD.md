@@ -45,6 +45,7 @@ pipelines/<name>/
 │   ├── 06-virtualservice.yaml     <name>-canary（primary 路由 100/0）
 │   ├── 07-rollout.yaml            Rollout（10%→pause→analysis→50%→…→100%）
 │   └── 08-analysis-template.yaml  5xx>5% 或 P95>2000ms 判失败
+├── app/                 本流水线自己的应用（Dockerfile + index.jsp），供该流水线 CI 构建自定义镜像
 ├── scripts/
 │   ├── deploy.sh         部署/重配整条流水线（含固定 NodePort）
 │   ├── verify.sh         端到端验证（状态/权重/入口版本分布）
@@ -54,8 +55,8 @@ pipelines/<name>/
 ```
 
 - 编号 `02` 预留给历史基线 Deployment（仅 tomcat-1 归档于 `baseline/`，其余流水线不需要）。
-- 平台组件（控制器安装）放 `argo-rollouts/`，**不要**放任何单条流水线逻辑。
-- 流水线之间不共享清单，改一条不影响其他流水线。
+- 平台组件（控制器安装）放 `argo-rollouts/`、GitOps 引导放 `argocd/`，**不要**放任何单条流水线逻辑。
+- 流水线之间不共享清单与应用：每条流水线各自维护 `manifests/` 与 `app/`（`Dockerfile` + `index.jsp`），不在仓库根放共享 `app/`，改一条不影响其他流水线。
 
 ## 3.1 两种纳管模式（同集群并存对照）
 

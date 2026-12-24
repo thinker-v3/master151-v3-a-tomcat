@@ -25,6 +25,7 @@ tomcat-2/
 ├── README.md               本速查卡
 ├── pipeline.env            流水线参数（NAME / NS / NODE_PORT / VERSION / URL）
 ├── manifests/              Kubernetes 清单（Git 是唯一事实来源，由 Argo CD 同步）
+├── app/                    本流水线自己的应用（Dockerfile + index.jsp，供 CI 构建自定义镜像）
 ├── scripts/
 │   ├── bootstrap.sh        一次性：固定网关 NodePort 30089 + 验证（Argo CD 管不到的动作）
 │   ├── verify.sh           端到端验证

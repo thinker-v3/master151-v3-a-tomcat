@@ -36,7 +36,7 @@ dest, name, port, ver = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3], 
 repl = {"__NAME__": name, "__NODE_PORT__": port, "__VERSION__": ver, "__URL__": "http://10.20.50.151:%s/" % port}
 for root, _, files in os.walk(dest):
     for fn in files:
-        if not fn.endswith((".yaml", ".md", ".env", ".sh")):
+        if not fn.endswith((".yaml", ".md", ".env", ".sh", ".jsp")):
             continue
         p = os.path.join(root, fn)
         s = open(p, encoding="utf-8").read()

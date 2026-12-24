@@ -22,6 +22,7 @@ tomcat-1/
 ├── README.md               本速查卡
 ├── pipeline.env            流水线参数（NAME / NS / NODE_PORT / VERSION / URL）
 ├── manifests/              Kubernetes 清单（命名空间/ConfigMap/Service/Gateway/VS/Rollout/AnalysisTemplate）
+├── app/                    本流水线自己的应用（Dockerfile + index.jsp，供 CI 构建自定义镜像）
 ├── scripts/
 │   ├── deploy.sh           部署 / 重配整条流水线（固定 NodePort 30088）
 │   ├── verify.sh           端到端验证
