@@ -1,0 +1,38 @@
+# external NodePort 入口：ambient 模式下外部流量不走 waypoint，
+# 由 Gateway API Gateway 拉起 Envoy 网关 Pod，传统 Istio Gateway 选中同一组 Pod 供 Flagger 的 VirtualService 绑定。
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: tomcat-4-gateway
+  namespace: tomcat-4
+  labels:
+    app: tomcat-4
+  annotations:
+    networking.istio.io/service-type: NodePort
+spec:
+  gatewayClassName: istio
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: tomcat-4-gateway-legacy
+  namespace: tomcat-4
+  labels:
+    app: tomcat-4
+spec:
+  selector:
+    gateway.networking.k8s.io/gateway-name: tomcat-4-gateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"

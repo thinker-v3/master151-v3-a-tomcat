@@ -24,6 +24,7 @@ NodePort 全局唯一，新流水线先在此登记再创建：
 | tomcat-1 | 30088 | <http://10.20.50.151:30088/> | v2 | 已部署运行 |
 | tomcat-2 | 30089 | <http://10.20.50.151:30089/> | v2 | 已部署 · GitOps 模式（Argo CD Application `tomcat-2` 纳管） |
 | tomcat-3 | 30090 | <http://10.20.50.151:30090/> | — | 空目录占位 · 未部署（目录仅 .gitkeep，端口空闲） |
+| tomcat-4 | 30093 | <http://10.20.50.151:30093/> | v2 | 已部署 · Flagger 1.45.0（脚本模式，`Canary` CR） |
 
 > 复用空占位目录：直接 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`，脚本会自动清掉 `.gitkeep` 并按模板生成全部文件。
 
@@ -72,18 +73,27 @@ pipelines/<name>/
 
 GitOps 流水线的引导步骤：Gitea 建仓库并推送 → `GITEA_TOKEN=<token> bash argocd/scripts/setup-tomcat-2.sh`（或手工创建 Secret `argocd/repo-gitea` 并 `kubectl apply -f argocd/applications/<name>.yaml`）→ `bash pipelines/<name>/scripts/bootstrap.sh`。详见 [argocd/docs/GITOPS.md](../argocd/docs/GITOPS.md)。
 
+## 3.2 Flagger 模式（样板 `tomcat-4`）
+
+`tomcat-4` 使用 Flagger 1.45.0（`istio-system/flagger`，mesh provider=istio），与 Argo Rollouts 两条流水线对照：
+
+- 清单：`00-namespace`、`01-configmap`、`02-deployment`（targetRef 模板）、`03-gateway`、`04-metric-templates`（成功率/P95）、`05-canary`（Canary CR）。
+- 部署：`bash pipelines/tomcat-4/scripts/deploy.sh`；发布：`auto-canary tomcat-4 setver vN`（改 `02-deployment.yaml` 的 `APP_VERSION` 并 apply）；演练：`auto-canary tomcat-4 drill vN`。
+- Flagger 自动创建 `-primary`/`-canary` Deployment、三个 Service 与 `VirtualService/tomcat-4`；网关 Service `tomcat-4-gateway-istio` 的 NodePort 30093 由 `deploy.sh` 固定。
+- 无官方 Web UI；状态用 `kubectl get/describe canary` 或 `auto-canary tomcat-4 status|runs|watch` 查看。详见 [pipelines/tomcat-4/docs/FLAGGER_CANARY.md](../pipelines/tomcat-4/docs/FLAGGER_CANARY.md)。
+
 ## 4. 新增流水线流程
 
 ```bash
 # 1) 生成（在本地仓库根目录）
-bash scripts/new-pipeline.sh tomcat-4 30091 v1
+bash scripts/new-pipeline.sh tomcat-3 30090 v1
 # 2) 检查并更新本文件与根 README 的流水线清单
 # 3) 提交推送（先 pull 再 push）
 # 4) 同步到 151 并部署
-scp -r pipelines/tomcat-4 root@10.20.50.151:/root/canary/tomcat-4
-ssh root@10.20.50.151 'bash /root/canary/tomcat-4/scripts/deploy.sh'
+scp -r pipelines/tomcat-3 root@10.20.50.151:/root/canary/tomcat-3
+ssh root@10.20.50.151 'bash /root/canary/tomcat-3/scripts/deploy.sh'
 # 5) 验证
-ssh root@10.20.50.151 'bash /root/canary/tomcat-4/scripts/verify.sh'
+ssh root@10.20.50.151 'bash /root/canary/tomcat-3/scripts/verify.sh'
 ```
 
 `new-pipeline.sh` 会自动校验名称/端口合法性、替换占位符并检查是否有残留占位符。
@@ -103,6 +113,7 @@ ssh root@10.20.50.151 'bash /root/canary/tomcat-4/scripts/verify.sh'
 ```bash
 auto-canary list
 auto-canary <name> status|runs|watch [N]|traffic [N]|setver <vN>
+# Flagger 流水线（tomcat-4）额外支持 drill <vN>（强制失败自动回滚演练）
 ```
 
 部署流水线时同步更新操作台与脚本：
@@ -110,5 +121,5 @@ auto-canary <name> status|runs|watch [N]|traffic [N]|setver <vN>
 ```bash
 ssh root@10.20.50.151 'mkdir -p /root/canary'
 scp scripts/auto-canary root@10.20.50.151:/usr/local/bin/auto-canary
-scp -r pipelines/tomcat-4 root@10.20.50.151:/root/canary/tomcat-4
+scp -r pipelines/tomcat-3 root@10.20.50.151:/root/canary/tomcat-3
 ```

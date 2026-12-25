@@ -1,6 +1,6 @@
 # CI/CD 实验路线
 
-当前仓库以**多金丝雀流水线**组织：每条流水线位于 `pipelines/<name>/`，各自维护 `manifests/`、`scripts/`、`app/`（自己的 `Dockerfile` + `index.jsp`）。当前 `tomcat-1` 为**脚本/kubectl 模式**（30088，[说明](../pipelines/tomcat-1/docs/AUTO_CANARY.md)），`tomcat-2` 为 **GitOps 模式**（30089，Argo CD Application `tomcat-2` 从 Gitea 同步，[说明](../pipelines/tomcat-2/docs/AUTO_CANARY.md)）；`tomcat-3` 仍为空目录占位。规范见 [PIPELINE-STANDARD.md](PIPELINE-STANDARD.md)。
+当前仓库以**多金丝雀流水线**组织：每条流水线位于 `pipelines/<name>/`，各自维护 `manifests/`、`scripts/`、`app/`（自己的 `Dockerfile` + `index.jsp`）。当前 `tomcat-1` 为**脚本/kubectl 模式**（30088，[说明](../pipelines/tomcat-1/docs/AUTO_CANARY.md)），`tomcat-2` 为 **GitOps 多环境模式**（30089/30092/30091，Argo CD 从 Gitea 同步，[说明](../pipelines/tomcat-2/docs/AUTO_CANARY.md)），`tomcat-4` 为 **Flagger 脚本模式**（30093，[说明](../pipelines/tomcat-4/docs/FLAGGER_CANARY.md)）；`tomcat-3` 仍为空目录占位。规范见 [PIPELINE-STANDARD.md](PIPELINE-STANDARD.md)。
 
 ## 1. 验证应用（以 tomcat-1 为例）
 
@@ -49,3 +49,17 @@ auto-canary <name> traffic 100      # 统计入口版本分布
 ```
 
 分析失败时 Rollout 自动 `Degraded` 并把权重回退到 stable 100%；恢复阈值与版本后重新 apply 即可回到 `Healthy`。
+
+## 4. Flagger 金丝雀实验（tomcat-4）
+
+```bash
+cd /root/canary/tomcat-4
+bash scripts/deploy.sh                 # 初始化 Canary 并固定 NodePort 30093
+auto-canary tomcat-4 status            # 查看 phase / canaryWeight / VirtualService 权重
+auto-canary tomcat-4 setver v2         # 改 02-deployment.yaml APP_VERSION，Flagger 自动金丝雀
+auto-canary tomcat-4 watch 60
+auto-canary tomcat-4 traffic 100       # 访问 http://10.20.50.151:30093/ 统计版本分布
+auto-canary tomcat-4 drill v9          # 强制失败演练：连续 5 次判定失败后自动回滚 primary
+```
+
+判定口径与 Argo Rollouts 一致（5xx ≤ 5%、P95 ≤ 2000ms，Prometheus `istio-system`），需持续打流量；Flagger 无 Web UI，状态通过 `kubectl describe canary` / Event / Grafana 看板查看。

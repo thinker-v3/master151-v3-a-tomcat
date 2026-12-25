@@ -1,0 +1,22 @@
+# tomcat-4 Flagger 自动金丝雀验证记录（2026-12-25）
+
+## 首次引导
+- Flagger 1.45.0 位于 `istio-system/flagger`（mesh provider=istio），Prometheus `istio-system/prometheus-server:80` 可达。
+- 部署 00~05 清单：Flagger 自动生成 Service(tomcat-4 / -primary / -canary)、Deployment(tomcat-4-primary)、DestinationRule(-primary/-canary)、VirtualService(tomcat-4)，并把 targetRef Deployment/tomcat-4 缩容到 0；`phase=Initialized`。
+- 网关 Service `tomcat-4-gateway-istio` 80 端口固定 NodePort 30093；入口 http://10.20.50.151:30093/ 返回 v1。
+
+## 踩坑与修正
+- `Canary.spec.analysis.metrics[].templateRef` 只支持 `name` / `namespace`，无 `kind` 字段。
+- 指标名不能沿用 Flagger 内置 `request-success-rate` / `request-duration`：内置检查会用 destination_workload 口径报 `no values found`（ambient 入口网关指标不匹配），导致 5 次失败自动回滚。改为自定义名 `canary-success-rate` / `canary-p95-latency` + `templateRef` 指向 MetricTemplate 后正常。
+
+## 自动金丝雀 v1 → v2（成功）
+- 持续打流量 + `auto-canary tomcat-4 setver v2`。
+- Flagger 逐档推进：10 → 20 → 30 → 40 → 50（failedChecks 全程 0），随后 Promoting → Finalising → Succeeded；VS 权重回 primary 100/0；入口 20/20 请求返回 v2。
+
+## 强制失败自动回滚演练（drill v9）
+- 临时把 `05-canary.yaml` 的 `canary-success-rate.thresholdRange.min` 改为 101（恒失败），发布 v9，持续打流量。
+- failedChecks 逐次累加到 5，Flagger `Rolling back`，`phase=Failed`，VS 权重回 primary 100/0，入口 20/20 仍为 v2；脚本自动恢复 min: 95。
+- 演练结束将 target APP_VERSION 复位到 v2 并重新初始化 Canary，最终稳定 v2 / primary 100/0。
+
+## 当前状态
+- Canary `tomcat-4`：Succeeded / weight 0；primary Deployment v2；NodePort 30093 入口 v2；无 Web UI，用 `auto-canary tomcat-4 status|runs|watch|traffic` 或 `kubectl describe canary tomcat-4` 查看。

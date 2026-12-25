@@ -10,8 +10,9 @@ master151-v3-a 集群（K8s v1.38.0 / Istio 1.32.2 ambient / 151–154）上的 
 | `tomcat-1` | `tomcat-1` | <http://10.20.50.151:30088/> | `v2` | 已部署 · 自动金丝雀已验证 | [pipelines/tomcat-1](pipelines/tomcat-1/README.md) |
 | `tomcat-2` | `tomcat-2` | <http://10.20.50.151:30089/> | `v2` | 已部署 · **GitOps 模式（Argo CD 纳管）** | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
 | `tomcat-3` | `tomcat-3` | —（未启用） | — | 空目录占位 · 未部署 | `pipelines/tomcat-3/`（空） |
+| `tomcat-4` | `tomcat-4` | <http://10.20.50.151:30093/> | `v2` | 已部署 · **Flagger 1.45.0 自动金丝雀（脚本模式）** | [pipelines/tomcat-4](pipelines/tomcat-4/README.md) |
 
-> 同一集群并存两种纳管模式，便于对照学习：**`tomcat-1` = 脚本/kubectl 模式**（`deploy.sh` + `auto-canary setver` 直接 patch）；**`tomcat-2` = GitOps 模式**（Argo CD Application `tomcat-2` 从 Gitea 同步 `pipelines/tomcat-2/overlays/prod`，改 Git 即发布，selfHeal + prune，VirtualService 权重列入 ignoreDifferences）。`tomcat-3` 仍为空目录占位（仅 `.gitkeep`，NodePort 30090 空闲），需要时执行 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`。
+> 同一集群并存三套金丝雀方案，便于对照学习：**`tomcat-1` = Argo Rollouts 脚本模式**（`deploy.sh` + `auto-canary setver` 直接 patch，30088）；**`tomcat-2` = Argo Rollouts GitOps 多环境模式**（Argo CD 同步 `pipelines/tomcat-2/overlays/{prod,test,dev}`，30089/30092/30091）；**`tomcat-4` = Flagger 脚本模式**（`Canary` CR + `MetricTemplate`，30093，无 Web UI）。`tomcat-3` 仍为空目录占位（仅 `.gitkeep`，NodePort 30090 空闲），需要时执行 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`。
 
 ## 目录规范
 
@@ -29,7 +30,8 @@ master151-v3-a-tomcat/
 │   ├── _template/               新流水线模板（占位符 __NAME__/__NODE_PORT__/__VERSION__）
 │   ├── tomcat-1/                已部署 · 脚本/kubectl 模式
 │   ├── tomcat-2/                已部署 · GitOps 模式（Argo CD 纳管）
-│   └── tomcat-3/                空目录占位（仅 .gitkeep，未部署）
+│   ├── tomcat-3/                空目录占位（仅 .gitkeep，未部署）
+│   └── tomcat-4/                已部署 · Flagger 自动金丝雀（脚本模式）
 ├── scripts/
 │   ├── new-pipeline.sh          从模板生成新流水线
 │   └── auto-canary              151 上多流水线统一操作台（安装到 /usr/local/bin/auto-canary）
@@ -61,12 +63,12 @@ pipelines/<name>/
 
 ```bash
 # 生成目录（name / nodePort / 初始版本）
-bash scripts/new-pipeline.sh tomcat-4 30091 v1
+bash scripts/new-pipeline.sh tomcat-3 30090 v1
 # 提交推送到 Gitee/GitHub（先 pull 再 push）
 
 # 同步到 151 并部署
-scp -r pipelines/tomcat-4 root@10.20.50.151:/root/canary/tomcat-4
-ssh root@10.20.50.151 'bash /root/canary/tomcat-4/scripts/deploy.sh'
+scp -r pipelines/tomcat-3 root@10.20.50.151:/root/canary/tomcat-3
+ssh root@10.20.50.151 'bash /root/canary/tomcat-3/scripts/deploy.sh'
 ```
 
 ### 1b. GitOps 模式（以 tomcat-2 为样板）
@@ -108,4 +110,4 @@ auto-canary tomcat-1 setver v3    # 改 APP_VERSION，触发自动金丝雀
 - 控制器安装：[argo-rollouts/docs/INSTALL.md](argo-rollouts/docs/INSTALL.md)
 - 实验路线：[docs/CICD.md](docs/CICD.md)
 - GitOps 平台：[argocd/README.md](argocd/README.md) · [argocd/docs/GITOPS.md](argocd/docs/GITOPS.md)
-- 流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)（脚本模式）· [pipelines/tomcat-2](pipelines/tomcat-2/README.md)（GitOps 模式）· `tomcat-3` 为空目录占位
+- 流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)（Argo Rollouts 脚本模式）· [pipelines/tomcat-2](pipelines/tomcat-2/README.md)（Argo Rollouts GitOps 多环境）· [pipelines/tomcat-4](pipelines/tomcat-4/README.md)（Flagger 脚本模式）· `tomcat-3` 为空目录占位

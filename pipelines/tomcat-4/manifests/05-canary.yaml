@@ -1,0 +1,38 @@
+# Flagger Canary CR：manifest 中唯一需要“改版本”的入口之外，主要声明流量与判定策略。
+# Flagger 自动创建 Service(tomcat-4 / -primary / -canary)、Deployment(-primary / -canary)、
+# 以及 VirtualService(tomcat-4) 并按权重分流；发布新版本改 02-deployment.yaml 的 APP_VERSION 再 deploy.sh。
+apiVersion: flagger.app/v1beta1
+kind: Canary
+metadata:
+  name: tomcat-4
+  namespace: tomcat-4
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: tomcat-4
+  service:
+    port: 8080
+    targetPort: 8080
+    gateways:
+      - tomcat-4-gateway-legacy
+    hosts:
+      - "*"
+  analysis:
+    interval: 30s
+    threshold: 5
+    maxWeight: 50
+    stepWeight: 10
+    metrics:
+      - name: canary-success-rate
+        templateRef:
+          name: tomcat-4-success-rate
+        thresholdRange:
+          min: 95
+        interval: 1m
+      - name: canary-p95-latency
+        templateRef:
+          name: tomcat-4-p95-latency
+        thresholdRange:
+          max: 2000
+        interval: 1m

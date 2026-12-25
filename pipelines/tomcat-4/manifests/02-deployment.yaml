@@ -1,0 +1,66 @@
+# Flagger 的 targetRef：只作为 Pod 模板来源，Flagger 接管后会自动创建
+# tomcat-4-primary / tomcat-4-canary 两个 Deployment，并把本 Deployment 缩容到 0。
+# 发布新版本：改本文件 containers[0].env 的 APP_VERSION 后执行 scripts/deploy.sh。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tomcat-4
+  namespace: tomcat-4
+  labels:
+    app: tomcat-4
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tomcat-4
+  template:
+    metadata:
+      labels:
+        app: tomcat-4
+    spec:
+      containers:
+        - name: tomcat
+          image: docker.m.daocloud.io/library/tomcat:10.1-jdk21-temurin
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: APP_VERSION
+              value: "v2"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          volumeMounts:
+            - name: root-app
+              mountPath: /usr/local/tomcat/webapps/ROOT/index.jsp
+              subPath: index.jsp
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 8
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+      volumes:
+        - name: root-app
+          configMap:
+            name: tomcat-4-root
