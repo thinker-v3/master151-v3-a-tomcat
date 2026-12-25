@@ -28,7 +28,7 @@ spec:
         templateRef:
           name: tomcat-4-success-rate
         thresholdRange:
-          min: 101
+          min: 95
         interval: 1m
       - name: canary-p95-latency
         templateRef:
