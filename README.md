@@ -12,7 +12,7 @@ master151-v3-a 集群（K8s v1.38.0 / Istio 1.32.2 ambient / 151–154）上的 
 | `tomcat-3` | `tomcat-3` | —（未启用） | — | 空目录占位 · 未部署 | `pipelines/tomcat-3/`（空） |
 | `tomcat-4` | `tomcat-4` | <http://10.20.50.151:30093/> | `v3` | 已部署 · **Flux + Flagger 1.45.0 GitOps 金丝雀** | [pipelines/tomcat-4](pipelines/tomcat-4/README.md) |
 
-> 同一集群并存三套金丝雀方案，便于对照学习：**`tomcat-1` = Argo Rollouts 脚本模式**（`deploy.sh` + `auto-canary setver` 直接 patch，30088）；**`tomcat-2` = Argo CD + Argo Rollouts GitOps 多环境模式**（Argo CD 同步 `pipelines/tomcat-2/overlays/{prod,test,dev}`，30089/30092/30091）；**`tomcat-4` = Flux + Flagger GitOps 模式**（Flux 2.10.2 从 Gitea `main` 同步静态清单，Flagger `Canary` + `MetricTemplate` 判定与流量切换，30093，无 Web UI）。两组 GitOps 链路分别采用各自原生生态。`tomcat-3` 仍为空目录占位（仅 `.gitkeep`，NodePort 30090 空闲），需要时执行 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`。
+> 同一集群并存三套金丝雀方案，便于对照学习：**`tomcat-1` = Argo Rollouts 脚本模式**（`deploy.sh` + `auto-canary setver` 直接 patch，30088）；**`tomcat-2` = Argo CD + Argo Rollouts GitOps 多环境模式**（Argo CD 同步 `pipelines/tomcat-2/overlays/{prod,test,dev}`，30089/30092/30091）；**`tomcat-4` = Flux + Flagger GitOps 模式**（Flux 2.10.2 从 Gitea `main` 同步静态清单，Flagger `Canary` + `MetricTemplate` 判定与流量切换，30093）。两组 GitOps 链路分别采用各自原生生态；可观测界面见 [cluster-ui](cluster-ui/README.md)：Flux Mission Control（30094）+ Flagger Grafana Istio Canary 看板（30095）。`tomcat-3` 仍为空目录占位（仅 `.gitkeep`，NodePort 30090 空闲），需要时执行 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`。
 
 ## 目录规范
 
@@ -26,6 +26,8 @@ master151-v3-a-tomcat/
 │   ├── README.md · applications/tomcat-2.yaml · manifests/repo-gitea.example.yaml
 │   ├── scripts/setup-tomcat-2.sh
 │   └── docs/GITOPS.md · logs/
+├── cluster-ui/                  平台组件：Flux / Flagger Web UI（30094 / 30095）
+│   ├── README.md · flux-operator-ui.yaml · flagger-grafana.yaml
 ├── pipelines/                   金丝雀流水线（一条流水线一个目录，目录名=流水线名）
 │   ├── _template/               新流水线模板（占位符 __NAME__/__NODE_PORT__/__VERSION__）
 │   ├── tomcat-1/                已部署 · 脚本/kubectl 模式
@@ -110,4 +112,5 @@ auto-canary tomcat-1 setver v3    # 改 APP_VERSION，触发自动金丝雀
 - 控制器安装：[argo-rollouts/docs/INSTALL.md](argo-rollouts/docs/INSTALL.md)
 - 实验路线：[docs/CICD.md](docs/CICD.md)
 - GitOps 平台：[argocd/README.md](argocd/README.md) · [argocd/docs/GITOPS.md](argocd/docs/GITOPS.md)
+- Flux / Flagger Web UI：[cluster-ui/README.md](cluster-ui/README.md)（Flux Mission Control `30094` · Flagger Grafana `30095` `admin/Flagger151`）
 - 流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)（Argo Rollouts 脚本模式）· [pipelines/tomcat-2](pipelines/tomcat-2/README.md)（Argo CD + Argo Rollouts GitOps 多环境）· [pipelines/tomcat-4](pipelines/tomcat-4/README.md)（Flux + Flagger GitOps 模式）· `tomcat-3` 为空目录占位

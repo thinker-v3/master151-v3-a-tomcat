@@ -62,4 +62,4 @@ auto-canary tomcat-4 traffic 100       # 访问 http://10.20.50.151:30093/ 统�
 auto-canary tomcat-4 drill v9          # 强制失败演练：连续 5 次判定失败后自动回滚 primary
 ```
 
-判定口径与 Argo Rollouts 一致（5xx ≤ 5%、P95 ≤ 2000ms，Prometheus `istio-system`），需持续打流量；Flagger 无 Web UI，状态通过 `kubectl describe canary` / Event / Grafana 看板查看。
+判定口径与 Argo Rollouts 一致（5xx ≤ 5%、P95 ≤ 2000ms，Prometheus `istio-system`），需持续打流量；Flux 资源看 Mission Control（<http://10.20.50.151:30094/>），Flagger 金丝雀看官方 Grafana `Istio Canary` 看板（<http://10.20.50.151:30095/>，`admin/Flagger151`），也可用 `kubectl describe canary` / Event 查看。

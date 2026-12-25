@@ -80,7 +80,7 @@ GitOps 流水线的引导步骤：Gitea 建仓库并推送 → `GITEA_TOKEN=<tok
 - 清单：`00-namespace`、`01-configmap`、`02-deployment`（targetRef 模板）、`03-gateway`、`04-metric-templates`（成功率/P95）、`05-canary`（Canary CR）。
 - 部署：`bash pipelines/tomcat-4/scripts/deploy.sh`；发布：`auto-canary tomcat-4 setver vN`（改 `02-deployment.yaml` 的 `APP_VERSION` 并 apply）；演练：`auto-canary tomcat-4 drill vN`。
 - Flagger 自动创建 `-primary`/`-canary` Deployment、三个 Service 与 `VirtualService/tomcat-4`；网关 Service `tomcat-4-gateway-istio` 的 NodePort 30093 由 `deploy.sh` 固定。
-- 无官方 Web UI；状态用 `kubectl get/describe canary` 或 `auto-canary tomcat-4 status|runs|watch` 查看。详见 [pipelines/tomcat-4/docs/FLAGGER_CANARY.md](../pipelines/tomcat-4/docs/FLAGGER_CANARY.md)。
+- Web UI：Flux Mission Control（30094，免登录）与 Flagger 官方 Grafana `Istio Canary` 看板（30095，`admin/Flagger151`）；CLI 状态用 `kubectl get/describe canary` 或 `auto-canary tomcat-4 status|runs|watch`。详见 [cluster-ui/README.md](../cluster-ui/README.md) 与 [pipelines/tomcat-4/docs/FLAGGER_CANARY.md](../pipelines/tomcat-4/docs/FLAGGER_CANARY.md)。
 
 ## 4. 新增流水线流程
 

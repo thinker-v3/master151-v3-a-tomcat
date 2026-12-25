@@ -83,7 +83,7 @@ auto-canary tomcat-4 drill v9
 | 工作负载 | `Rollout` 直接替代 Deployment | 保留 Deployment 作模板，Flagger 自动生成 `-primary` / `-canary` Deployment |
 | 流量控制 | `trafficRouting.istio.virtualServices` + 显式 `setWeight` 步骤 | `Canary` 内 `stepWeight / maxWeight / interval`，自动循环推进 |
 | 指标判定 | `AnalysisTemplate` / `AnalysisRun`（可逐次查看每个指标采样值） | `MetricTemplate`，结果为成功率/延迟数值与 `thresholdRange` 比较 |
-| 状态查看 | Argo CD UI + Rollouts Dashboard（3100） | 无官方 Web UI；`flux get kustomizations`、`kubectl get/describe canary`、Event、Grafana |
+| 状态查看 | Argo CD UI + Rollouts Dashboard（3100） | Flux Mission Control（30094）+ Flagger Grafana `Istio Canary`（30095，`admin/Flagger151`）；CLI `flux get kustomizations`、`kubectl get/describe canary`、Event |
 | 人工介入 | Dashboard/CLI 可 Promote、Abort、Retry | 通过修改 `Canary` CR（`suspend`、`skipAnalysis`）或改模板版本 |
 | 防 GitOps 回写 | `ignoreDifferences` 忽略 VirtualService `route[].weight` | `prune: false` + 模板不声明 `spec.replicas` |
 | 渐进式控制器 | `argo-rollouts`（`argo-rollouts` 命名空间） | `flagger`（`istio-system` 命名空间） |
