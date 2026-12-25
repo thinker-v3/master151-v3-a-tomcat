@@ -17,7 +17,7 @@ Git 唯一事实来源复用 151 集群 Gitea 私有仓库 `http://10.20.50.151:
 | 引擎 | **Flux 2.10.2** + **Flagger 1.45.0**（`istio-system/flagger`，Istio mesh provider） |
 | Git 源 | `GitRepository/flux-system` → Gitea `main`；`Kustomization/tomcat-4` → `pipelines/tomcat-4/manifests` |
 | 入口 | NodePort **`30093`** → <http://10.20.50.151:30093/> |
-| 当前版本 | `v2`（`manifests/02-deployment.yaml` 的 `APP_VERSION`） |
+| 当前版本 | `v3`（`manifests/02-deployment.yaml` 的 `APP_VERSION`） |
 | 纳管对象 | `Canary/tomcat-4`（`targetRef` 指向 `Deployment/tomcat-4`） |
 | 流量入口 | Gateway API `tomcat-4-gateway` + 原生 `tomcat-4-gateway-legacy` → Flagger 维护 `VirtualService/tomcat-4` |
 | 权重步骤 | `10% → analysis → 20% → … → 50%`（`interval: 30s`、`stepWeight: 10`、`maxWeight: 50`、`threshold: 5`） |

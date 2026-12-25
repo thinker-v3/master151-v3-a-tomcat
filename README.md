@@ -10,7 +10,7 @@ master151-v3-a 集群（K8s v1.38.0 / Istio 1.32.2 ambient / 151–154）上的 
 | `tomcat-1` | `tomcat-1` | <http://10.20.50.151:30088/> | `v2` | 已部署 · 自动金丝雀已验证 | [pipelines/tomcat-1](pipelines/tomcat-1/README.md) |
 | `tomcat-2` | `tomcat-2` | <http://10.20.50.151:30089/> | `v2` | 已部署 · **GitOps 模式（Argo CD 纳管）** | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
 | `tomcat-3` | `tomcat-3` | —（未启用） | — | 空目录占位 · 未部署 | `pipelines/tomcat-3/`（空） |
-| `tomcat-4` | `tomcat-4` | <http://10.20.50.151:30093/> | `v2` | 已部署 · **Flux + Flagger 1.45.0 GitOps 金丝雀** | [pipelines/tomcat-4](pipelines/tomcat-4/README.md) |
+| `tomcat-4` | `tomcat-4` | <http://10.20.50.151:30093/> | `v3` | 已部署 · **Flux + Flagger 1.45.0 GitOps 金丝雀** | [pipelines/tomcat-4](pipelines/tomcat-4/README.md) |
 
 > 同一集群并存三套金丝雀方案，便于对照学习：**`tomcat-1` = Argo Rollouts 脚本模式**（`deploy.sh` + `auto-canary setver` 直接 patch，30088）；**`tomcat-2` = Argo CD + Argo Rollouts GitOps 多环境模式**（Argo CD 同步 `pipelines/tomcat-2/overlays/{prod,test,dev}`，30089/30092/30091）；**`tomcat-4` = Flux + Flagger GitOps 模式**（Flux 2.10.2 从 Gitea `main` 同步静态清单，Flagger `Canary` + `MetricTemplate` 判定与流量切换，30093，无 Web UI）。两组 GitOps 链路分别采用各自原生生态。`tomcat-3` 仍为空目录占位（仅 `.gitkeep`，NodePort 30090 空闲），需要时执行 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`。
 

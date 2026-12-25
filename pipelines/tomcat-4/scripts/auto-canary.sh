@@ -57,6 +57,17 @@ flux_sync() {
   flux reconcile kustomization "$NAME" -n flux-system --with-source --timeout=5m
 }
 
+# Flux reconcile 返回后 Flagger 还需 1 个同步周期（≤30s）才会把 phase 置为 Progressing，
+# 等进入 Progressing 再 watch，避免误把上一轮 Succeeded 当作本轮结果。
+wait_progressing() {
+  for i in $(seq 1 30); do
+    phase=$(kubectl -n "$NS" get canary "$ROLLOUT" -o jsonpath='{.status.phase}' 2>/dev/null || true)
+    [ "$phase" = "Progressing" ] && { echo "  Flagger 已进入 Progressing（等待 ${i}×3s）"; return 0; }
+    sleep 3
+  done
+  echo "  警告：90s 内未观察到 Progressing，请执行 auto-canary.sh status 检查"
+}
+
 cmd=${1:-status}
 shift || true
 
@@ -110,6 +121,7 @@ for c in d.get("status", {}).get("conditions", []):
     echo "=== GitOps 发布 $ver ==="
     gitea_put_file "$DEPLOY_REL" "tomcat-4: APP_VERSION -> $ver" version "$ver"
     flux_sync
+    wait_progressing
     echo "APP_VERSION=$ver 已提交到 Gitea，Flux 已同步，Flagger 自动金丝雀已启动；执行 auto-canary.sh watch 观察"
     ;;
   drill)
@@ -119,6 +131,7 @@ for c in d.get("status", {}).get("conditions", []):
     gitea_put_file "$CANARY_REL" "tomcat-4 drill: 临时门槛 min 101" threshold 101
     gitea_put_file "$DEPLOY_REL" "tomcat-4 drill: 发布失败演练版本 $ver" version "$ver"
     flux_sync
+    wait_progressing
     echo "=== 等待 Flagger 判定失败并回滚（threshold=5 × interval=30s，持续打流量）==="
     ( while true; do curl -s -o /dev/null --max-time 3 "$URL"; sleep 0.2; done ) &
     TP=$!
