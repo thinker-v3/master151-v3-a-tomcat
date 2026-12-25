@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# 验证 tomcat-4（Flagger）金丝雀流水线（在 10.20.50.151 上执行）。
+# 验证 tomcat-4（Flux + Flagger）金丝雀流水线（在 10.20.50.151 上执行）。
 # 用法：bash pipelines/tomcat-4/scripts/verify.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/pipeline.env"
+
+echo "=== Flux GitOps ==="
+flux get sources git -n flux-system || true
+flux get kustomizations -n flux-system || true
 
 echo "=== Canary ==="
 kubectl -n "$NS" get canary "$NAME" -o custom-columns='NAME:.metadata.name,PHASE:.status.phase,WEIGHT:.status.canaryWeight,ITER:.status.iterations,FAILED:.status.failedChecks,CONDITION:.status.conditions[0].type'

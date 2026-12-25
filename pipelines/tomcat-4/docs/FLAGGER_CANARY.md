@@ -16,6 +16,28 @@ Deployment/tomcat-4（只作 Pod 模板，被缩容到 0）
 
 外部访问链路（ambient 模式）：`NodePort 30093` → `tomcat-4-gateway-istio` → `Gateway/tomcat-4-gateway-legacy` → `VirtualService/tomcat-4` → `tomcat-4-primary` / `tomcat-4-canary`。
 
+### Flux GitOps 与 Flagger 的边界
+
+Flux（2.10.2）从 Gitea 私有仓库 `giteaadmin/master151-v3-a-tomcat` 的 `main` 分支拉取 `pipelines/tomcat-4/manifests`，凭据在 `flux-system/repo-gitea`（从 `argocd/repo-gitea` 复制，token 不进 Git）：
+
+```text
+Gitea main ──(GitRepository/flux-system, 1m)──▶ Kustomization/tomcat-4
+                                                   │ 只管 00~05 静态清单
+                                                   ▼
+                                     Deployment/tomcat-4（模板，不声明 spec.replicas）
+                                     Canary / MetricTemplate / ConfigMap / Gateway / Namespace
+                                                   │ 变化触发
+                                                   ▼
+                                        Flagger 接管运行时资源
+                                     -primary / -canary Deployment、Service、
+                                     VirtualService 权重、DestinationRule
+```
+
+两条关键防冲突设计：
+
+1. **`Kustomization/tomcat-4` 设 `prune: false`**：Flagger 与 Istio 控制器动态生成的 `-primary`/`-canary`、`VirtualService`、`tomcat-4-gateway-istio`（NodePort 30093）不会被 Flux 当成多余资源清理。
+2. **`02-deployment.yaml` 不声明 `spec.replicas`**：Flagger 接管后会把模板 Deployment 缩容到 0；如果 Git 里写死 `replicas: 1`，Flux 每轮 reconcile 都会把副本拉回 1 并反复干扰金丝雀。
+
 ## 2. 自动判定
 
 两个 `MetricTemplate` 均由 Flagger 定期查询 Prometheus（`http://prometheus-server.istio-system.svc.cluster.local:80`）：
@@ -31,31 +53,40 @@ Deployment/tomcat-4（只作 Pod 模板，被缩容到 0）
 
 > 与 Argo Rollouts 一致：**演练与自动判定需要持续打流量**，否则 Prometheus `rate()` 为 NaN/0，无法产生真实指标样本。
 
-## 3. 发布与回滚
+## 3. 发布与回滚（GitOps 模式）
+
+所有变更以 Gitea `main` 为唯一事实来源。日常发布**不执行 kubectl apply / deploy.sh**，只改 Git：
 
 ```bash
-# 发布：改 manifests/02-deployment.yaml 的 APP_VERSION（如 v1 → v2）后部署
-auto-canary tomcat-4 setver v2
+# 方式 A：操作台通过 Gitea Contents API 提交（凭据取自 argocd/repo-gitea，不落盘）
+auto-canary tomcat-4 setver v3          # 改 02-deployment.yaml 的 APP_VERSION 并提交
 auto-canary tomcat-4 watch 60
 auto-canary tomcat-4 traffic 100
 
-# 强制失败演练（临时把 05-canary.yaml 的成功率门槛提到 101，恒失败，触发自动回滚；脚本退出后自动恢复门槛）
+# 方式 B：本地仓库改动后先 pull 后 push 到 Gitea main，Flux 1m 内自动同步
+
+# 强制失败演练：Git 临时把 05-canary.yaml 门槛提到 101 并发布 v9，
+# Flagger 连续 5 次失败自动回滚；脚本退出后把门槛与稳定版本一并恢复并提交 Git
 auto-canary tomcat-4 drill v9
 
-# 手工回滚：把 APP_VERSION 改回稳定版本并执行 deploy.sh；
+# 手工回滚：把 02-deployment.yaml 的 APP_VERSION 改回稳定版本并 push；
 # 或 kubectl -n tomcat-4 patch canary tomcat-4 --type=merge -p '{"spec":{"suspend":true}}' 暂停后续发布
 ```
 
-## 4. 与 Argo Rollouts 的对照（学习要点）
+`deploy.sh` 仅用于首次引导（`flux install` + 复制 Gitea Secret + apply 同步源）或修复网关 NodePort 30093。
 
-| 维度 | Argo Rollouts（tomcat-1 / tomcat-2） | Flagger（tomcat-4） |
+## 4. 两组 GitOps 生态的对照（学习要点）
+
+| 维度 | Argo CD + Argo Rollouts（tomcat-2） | Flux + Flagger（tomcat-4） |
 |---|---|---|
+| GitOps 控制器 | `argocd`（3.6.7），`Application` | `flux-system`（2.10.2），`GitRepository` + `Kustomization` |
 | 工作负载 | `Rollout` 直接替代 Deployment | 保留 Deployment 作模板，Flagger 自动生成 `-primary` / `-canary` Deployment |
-| 流量控制 | `trafficRouting.istio.virtualServices` + 手动 `setWeight` 步骤 | `Canary` 内 `stepWeight / maxWeight / interval`，自动循环推进 |
+| 流量控制 | `trafficRouting.istio.virtualServices` + 显式 `setWeight` 步骤 | `Canary` 内 `stepWeight / maxWeight / interval`，自动循环推进 |
 | 指标判定 | `AnalysisTemplate` / `AnalysisRun`（可逐次查看每个指标采样值） | `MetricTemplate`，结果为成功率/延迟数值与 `thresholdRange` 比较 |
-| 状态查看 | Rollouts Dashboard（3100）、`kubectl argo rollouts get rollout` | 无官方 Web UI；`kubectl get/describe canary`、Kubernetes Event、Grafana 看板 |
+| 状态查看 | Argo CD UI + Rollouts Dashboard（3100） | 无官方 Web UI；`flux get kustomizations`、`kubectl get/describe canary`、Event、Grafana |
 | 人工介入 | Dashboard/CLI 可 Promote、Abort、Retry | 通过修改 `Canary` CR（`suspend`、`skipAnalysis`）或改模板版本 |
-| 控制器 | `argo-rollouts`（`argo-rollouts` 命名空间） | `flagger`（`istio-system` 命名空间） |
+| 防 GitOps 回写 | `ignoreDifferences` 忽略 VirtualService `route[].weight` | `prune: false` + 模板不声明 `spec.replicas` |
+| 渐进式控制器 | `argo-rollouts`（`argo-rollouts` 命名空间） | `flagger`（`istio-system` 命名空间） |
 
 ## 5. 排查
 

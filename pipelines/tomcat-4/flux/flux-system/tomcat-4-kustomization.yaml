@@ -1,0 +1,27 @@
+# tomcat-4 工作负载的 Flux Kustomization（Flux + Flagger 协同模式）。
+#
+# 边界划分（避免与 Flagger / Istio 动态控制器互相覆盖）：
+#   Flux 负责：00~05 静态清单（Namespace、ConfigMap、Deployment 模板、Gateway、MetricTemplate、Canary CR）
+#   Flagger 负责：Deployment/tomcat-4-primary、-canary，Service/tomcat-4、-primary、-canary，
+#                 VirtualService/tomcat-4（权重实时改写）与 DestinationRule
+#   Istio 负责：Gateway 派生的 tomcat-4-gateway-istio Deployment/Service（NodePort 30093）
+#
+# 因此这里显式 prune: false，不清理任何由 Flagger/Istio 动态生成的资源；
+# Deployment/tomcat-4 清单不声明 spec.replicas，交由 Flagger 自由缩容到 0，避免 Flux 每轮把副本拉回 1。
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tomcat-4
+  namespace: flux-system
+spec:
+  interval: 1m
+  retryInterval: 1m
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./pipelines/tomcat-4/manifests
+  prune: false
+  # force: true 让 Flux 以 server-side apply 接管历史 kubectl apply 写下的同名静态字段；
+  # 未声明的字段（Flagger 动态维护的副本数/权重等）不会被删除。
+  force: true

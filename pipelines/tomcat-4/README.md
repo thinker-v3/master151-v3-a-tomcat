@@ -1,17 +1,21 @@
-# tomcat-4 · Flagger 自动金丝雀流水线（脚本/kubectl 模式）
+# tomcat-4 · Flux GitOps + Flagger 自动金丝雀流水线
 
-master151-v3-a 集群中的第四条金丝雀流水线，用于 **Flagger 1.45.0** 自动金丝雀与回滚实验，与 Argo Rollouts 方案对照：
+master151-v3-a 集群中的第四条金丝雀流水线，用于 **Flux 2.10.2（GitOps）+ Flagger 1.45.0（渐进式发布）** 自动金丝雀与回滚实验，与 Argo CD + Argo Rollouts 方案对照：
 
 - `tomcat-1`：Argo Rollouts · 脚本模式（30088）
-- `tomcat-2`：Argo Rollouts · GitOps 多环境（prod 30089 / test 30092 / dev 30091）
-- **`tomcat-4`：Flagger · 脚本模式（30093）**
+- `tomcat-2`：Argo Rollouts · GitOps 多环境（Argo CD，prod 30089 / test 30092 / dev 30091）
+- **`tomcat-4`：Flux + Flagger · GitOps 模式（30093）**
+
+两条 GitOps 链路刻意采用不同生态：**Argo CD + Argo Rollouts**（同生态原生搭配） vs **Flux + Flagger**（同生态原生搭配），便于对比。
+Git 唯一事实来源复用 151 集群 Gitea 私有仓库 `http://10.20.50.151:30085/giteaadmin/master151-v3-a-tomcat.git`（`main` 分支），凭据 Secret `flux-system/repo-gitea` 从 `argocd/repo-gitea` 复制，token 不进 Git。
 
 ## 速查卡
 
 | 项 | 值 |
 |---|---|
-| 流水线 / 命名空间 | `tomcat-4` |
-| 引擎 | **Flagger 1.45.0**（`istio-system/flagger`，Istio mesh provider） |
+| 流水线 / 命名空间 | `tomcat-4`（Flux 对象在 `flux-system`） |
+| 引擎 | **Flux 2.10.2** + **Flagger 1.45.0**（`istio-system/flagger`，Istio mesh provider） |
+| Git 源 | `GitRepository/flux-system` → Gitea `main`；`Kustomization/tomcat-4` → `pipelines/tomcat-4/manifests` |
 | 入口 | NodePort **`30093`** → <http://10.20.50.151:30093/> |
 | 当前版本 | `v2`（`manifests/02-deployment.yaml` 的 `APP_VERSION`） |
 | 纳管对象 | `Canary/tomcat-4`（`targetRef` 指向 `Deployment/tomcat-4`） |
@@ -25,19 +29,23 @@ master151-v3-a 集群中的第四条金丝雀流水线，用于 **Flagger 1.45.0
 ```text
 tomcat-4/
 ├── README.md               本速查卡
-├── pipeline.env            NAME / NS / NODE_PORT / VERSION / URL / ENGINE
+├── pipeline.env            NAME / NS / NODE_PORT / VERSION / URL / ENGINE / GITOPS / FLUX_VERSION / GITEA_*
 ├── manifests/
 │   ├── 00-namespace.yaml       ns tomcat-4（istio.io/dataplane-mode: ambient）
 │   ├── 01-configmap.yaml       页面 index.jsp
-│   ├── 02-deployment.yaml      Flagger targetRef（发布时改这里 APP_VERSION）
+│   ├── 02-deployment.yaml      Flagger targetRef（不声明 spec.replicas；发布改 APP_VERSION）
 │   ├── 03-gateway.yaml         Gateway API + 原生 Gateway（同一组网关 Pod）
 │   ├── 04-metric-templates.yaml  成功率 / P95 两个 MetricTemplate
 │   └── 05-canary.yaml          Flagger Canary CR
+├── flux/flux-system/
+│   ├── gotk-sync.yaml          GitRepository/flux-system + Kustomization/flux-system（Flux 自管理）
+│   ├── tomcat-4-kustomization.yaml  Kustomization/tomcat-4（prune: false，force: true）
+│   └── kustomization.yaml      kustomize 入口
 ├── app/                    本流水线自己的应用（Dockerfile + index.jsp）
 ├── scripts/
-│   ├── deploy.sh            apply 清单 → 等待 Initialized → 固定 NodePort 30093 → 验证
-│   ├── verify.sh            端到端验证
-│   └── auto-canary.sh       操作台（status/runs/watch/traffic/setver/drill）
+│   ├── deploy.sh            一次性引导：flux install → 复制 Gitea Secret → apply 同步源 → 固定 NodePort 30093 → 验证
+│   ├── verify.sh            端到端验证（含 Flux 状态）
+│   └── auto-canary.sh       操作台（setver/drill 走 Gitea API 提交，Flux 同步）
 ├── docs/FLAGGER_CANARY.md  方案、与 Argo Rollouts 对照、回滚演练
 └── logs/                   操作日志
 ```
@@ -46,12 +54,14 @@ tomcat-4/
 
 ```bash
 cd /root/canary/tomcat-4
-bash scripts/deploy.sh                 # 首次部署或改版本后执行
-auto-canary tomcat-4 status            # 查看 Canary phase / canaryWeight / VS 权重
+bash scripts/deploy.sh                 # 仅首次引导 / 修复 NodePort；日常发布无需执行
+auto-canary tomcat-4 status            # 查看 Flux + Canary phase / canaryWeight / VS 权重
 auto-canary tomcat-4 watch 60          # 观察自动金丝雀推进
 auto-canary tomcat-4 traffic 100       # 打流量统计版本分布
-auto-canary tomcat-4 setver v2         # 改 02-deployment.yaml APP_VERSION 并触发自动金丝雀
-auto-canary tomcat-4 drill v9          # 强制失败演练：连续 5 次判定失败后 Flagger 自动回滚
+auto-canary tomcat-4 setver v3         # Gitea API 提交 02-deployment.yaml APP_VERSION → Flux 同步 → Flagger 金丝雀
+auto-canary tomcat-4 drill v9          # 强制失败演练：临时提门槛 101 发布 v9，自动回滚后恢复门槛与稳定版本
 ```
+
+也可在 macOS 本地仓库直接改 `manifests/02-deployment.yaml` 的 `APP_VERSION` 并先 pull 后 push 到 Gitea `main`，Flux 在 1 分钟内自动同步。
 
 详细原理与演练说明见 [docs/FLAGGER_CANARY.md](docs/FLAGGER_CANARY.md)。
