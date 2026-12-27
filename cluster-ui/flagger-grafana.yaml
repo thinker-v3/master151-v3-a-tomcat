@@ -2507,7 +2507,7 @@ data:
     {\n        \"fillColor\": \"rgba(31, 118, 189, 0.18)\",\n        \"full\": true,\n
     \       \"lineColor\": \"rgb(31, 120, 193)\",\n        \"show\": true\n      },\n
     \     \"tableColumn\": \"\",\n      \"targets\": [\n        {\n          \"expr\":
-    \"round(sum(rate(istio_requests_total{reporter=\\\"destination\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$primary\\\"}[30s])),
+    \"round(sum(rate(istio_requests_total{reporter=\\\"source\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$primary\\\"}[5m])),
     0.001)\",\n          \"format\": \"time_series\",\n          \"intervalFactor\":
     1,\n          \"refId\": \"A\",\n          \"step\": 4\n        }\n      ],\n      \"thresholds\":
     \"\",\n      \"title\": \"Primary: Incoming Request Volume\",\n      \"transparent\":
@@ -2532,8 +2532,8 @@ data:
     {\n        \"fillColor\": \"rgba(31, 118, 189, 0.18)\",\n        \"full\": true,\n
     \       \"lineColor\": \"rgb(31, 120, 193)\",\n        \"show\": true\n      },\n
     \     \"tableColumn\": \"\",\n      \"targets\": [\n        {\n          \"expr\":
-    \"sum(irate(istio_requests_total{reporter=\\\"destination\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$primary\\\",response_code!~\\\"5.*\\\"}[30s]))
-    / sum(irate(istio_requests_total{reporter=\\\"destination\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$primary\\\"}[30s]))\",\n
+    \"sum(irate(istio_requests_total{reporter=\\\"source\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$primary\\\",response_code!~\\\"5.*\\\"}[5m]))
+    / sum(irate(istio_requests_total{reporter=\\\"source\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$primary\\\"}[5m]))\",\n
     \         \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n          \"refId\":
     \"B\"\n        }\n      ],\n      \"thresholds\": \"95, 99, 99.5\",\n      \"title\":
     \"Incoming Success Rate\",\n      \"transparent\": false,\n      \"type\": \"singlestat\",\n
@@ -2557,7 +2557,7 @@ data:
     \     ],\n      \"sparkline\": {\n        \"fillColor\": \"rgba(40, 224, 65, 0.18)\",\n
     \       \"full\": true,\n        \"lineColor\": \"#7eb26d\",\n        \"show\":
     true\n      },\n      \"tableColumn\": \"\",\n      \"targets\": [\n        {\n
-    \         \"expr\": \"round(sum(rate(istio_requests_total{reporter=\\\"destination\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$canary\\\"}[30s])),
+    \         \"expr\": \"round(sum(rate(istio_requests_total{reporter=\\\"source\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$canary\\\"}[5m])),
     0.001)\",\n          \"format\": \"time_series\",\n          \"intervalFactor\":
     1,\n          \"refId\": \"A\",\n          \"step\": 4\n        }\n      ],\n      \"thresholds\":
     \"\",\n      \"title\": \"Canary: Incoming Request Volume\",\n      \"transparent\":
@@ -2582,8 +2582,8 @@ data:
     \     ],\n      \"sparkline\": {\n        \"fillColor\": \"rgba(40, 224, 65, 0.18)\",\n
     \       \"full\": true,\n        \"lineColor\": \"#7eb26d\",\n        \"show\":
     true\n      },\n      \"tableColumn\": \"\",\n      \"targets\": [\n        {\n
-    \         \"expr\": \"sum(irate(istio_requests_total{reporter=\\\"destination\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$canary\\\",response_code!~\\\"5.*\\\"}[30s]))
-    / sum(irate(istio_requests_total{reporter=\\\"destination\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$canary\\\"}[30s]))\",\n
+    \         \"expr\": \"sum(irate(istio_requests_total{reporter=\\\"source\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$canary\\\",response_code!~\\\"5.*\\\"}[5m]))
+    / sum(irate(istio_requests_total{reporter=\\\"source\\\",destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\"$canary\\\"}[5m]))\",\n
     \         \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n          \"refId\":
     \"B\"\n        }\n      ],\n      \"thresholds\": \"95, 99, 99.5\",\n      \"title\":
     \"Incoming Success Rate\",\n      \"transparent\": false,\n      \"type\": \"singlestat\",\n
@@ -2602,16 +2602,16 @@ data:
     5,\n      \"points\": false,\n      \"renderer\": \"flot\",\n      \"seriesOverrides\":
     [],\n      \"spaceLength\": 10,\n      \"stack\": false,\n      \"steppedLine\":
     false,\n      \"targets\": [\n        {\n          \"expr\": \"histogram_quantile(0.50,
-    sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"destination\\\",destination_workload=~\\\"$primary\\\",
-    destination_workload_namespace=~\\\"$namespace\\\"}[1m])) by (le)) / 1000\",\n          \"format\":
+    sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"source\\\",destination_workload=~\\\"$primary\\\",
+    destination_workload_namespace=~\\\"$namespace\\\"}[5m])) by (le)) / 1000\",\n          \"format\":
     \"time_series\",\n          \"interval\": \"\",\n          \"intervalFactor\": 1,\n
     \         \"legendFormat\": \"P50\",\n          \"refId\": \"A\"\n        },\n        {\n
-    \         \"expr\": \"histogram_quantile(0.90, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"destination\\\",destination_workload=~\\\"$primary\\\",
-    destination_workload_namespace=~\\\"$namespace\\\"}[1m])) by (le)) / 1000\",\n          \"format\":
+    \         \"expr\": \"histogram_quantile(0.90, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"source\\\",destination_workload=~\\\"$primary\\\",
+    destination_workload_namespace=~\\\"$namespace\\\"}[5m])) by (le)) / 1000\",\n          \"format\":
     \"time_series\",\n          \"hide\": false,\n          \"intervalFactor\": 1,\n
     \         \"legendFormat\": \"P90\",\n          \"refId\": \"B\"\n        },\n        {\n
-    \         \"expr\": \"histogram_quantile(0.99, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"destination\\\",destination_workload=~\\\"$primary\\\",
-    destination_workload_namespace=~\\\"$namespace\\\"}[1m])) by (le)) / 1000\",\n          \"format\":
+    \         \"expr\": \"histogram_quantile(0.99, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"source\\\",destination_workload=~\\\"$primary\\\",
+    destination_workload_namespace=~\\\"$namespace\\\"}[5m])) by (le)) / 1000\",\n          \"format\":
     \"time_series\",\n          \"hide\": false,\n          \"intervalFactor\": 1,\n
     \         \"legendFormat\": \"P99\",\n          \"refId\": \"C\"\n        }\n      ],\n
     \     \"thresholds\": [],\n      \"timeFrom\": null,\n      \"timeRegions\": [],\n
@@ -2637,16 +2637,16 @@ data:
     \     \"percentage\": false,\n      \"pointradius\": 5,\n      \"points\": false,\n
     \     \"renderer\": \"flot\",\n      \"seriesOverrides\": [],\n      \"spaceLength\":
     10,\n      \"stack\": false,\n      \"steppedLine\": false,\n      \"targets\":
-    [\n        {\n          \"expr\": \"histogram_quantile(0.50, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"destination\\\",destination_workload=~\\\"$canary\\\",
-    destination_workload_namespace=~\\\"$namespace\\\"}[1m])) by (le)) / 1000\",\n          \"format\":
+    [\n        {\n          \"expr\": \"histogram_quantile(0.50, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"source\\\",destination_workload=~\\\"$canary\\\",
+    destination_workload_namespace=~\\\"$namespace\\\"}[5m])) by (le)) / 1000\",\n          \"format\":
     \"time_series\",\n          \"interval\": \"\",\n          \"intervalFactor\": 1,\n
     \         \"legendFormat\": \"P50\",\n          \"refId\": \"A\"\n        },\n        {\n
-    \         \"expr\": \"histogram_quantile(0.90, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"destination\\\",destination_workload=~\\\"$canary\\\",
-    destination_workload_namespace=~\\\"$namespace\\\"}[1m])) by (le)) / 1000\",\n          \"format\":
+    \         \"expr\": \"histogram_quantile(0.90, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"source\\\",destination_workload=~\\\"$canary\\\",
+    destination_workload_namespace=~\\\"$namespace\\\"}[5m])) by (le)) / 1000\",\n          \"format\":
     \"time_series\",\n          \"hide\": false,\n          \"intervalFactor\": 1,\n
     \         \"legendFormat\": \"P90\",\n          \"refId\": \"B\"\n        },\n        {\n
-    \         \"expr\": \"histogram_quantile(0.99, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"destination\\\",destination_workload=~\\\"$canary\\\",
-    destination_workload_namespace=~\\\"$namespace\\\"}[1m])) by (le)) / 1000\",\n          \"format\":
+    \         \"expr\": \"histogram_quantile(0.99, sum(irate(istio_request_duration_milliseconds_bucket{reporter=\\\"source\\\",destination_workload=~\\\"$canary\\\",
+    destination_workload_namespace=~\\\"$namespace\\\"}[5m])) by (le)) / 1000\",\n          \"format\":
     \"time_series\",\n          \"hide\": false,\n          \"intervalFactor\": 1,\n
     \         \"legendFormat\": \"P99\",\n          \"refId\": \"C\"\n        }\n      ],\n
     \     \"thresholds\": [],\n      \"timeFrom\": null,\n      \"timeRegions\": [],\n
@@ -2678,7 +2678,7 @@ data:
     \"flot\",\n      \"seriesOverrides\": [],\n      \"spaceLength\": 10,\n      \"stack\":
     true,\n      \"steppedLine\": false,\n      \"targets\": [\n        {\n          \"expr\":
     \"sum(rate(container_cpu_usage_seconds_total{cpu=\\\"total\\\",namespace=\\\"$namespace\\\",pod=~\\\"$primary.*\\\",
-    container!~\\\"POD|istio-proxy\\\"}[1m])) by (pod)\",\n          \"format\": \"time_series\",\n
+    container!~\\\"POD|istio-proxy\\\"}[5m])) by (pod)\",\n          \"format\": \"time_series\",\n
     \         \"hide\": false,\n          \"intervalFactor\": 1,\n          \"legendFormat\":
     \"{{ pod }}\",\n          \"refId\": \"B\"\n        }\n      ],\n      \"thresholds\":
     [],\n      \"timeFrom\": null,\n      \"timeRegions\": [],\n      \"timeShift\":
@@ -2705,7 +2705,7 @@ data:
     \"flot\",\n      \"seriesOverrides\": [],\n      \"spaceLength\": 10,\n      \"stack\":
     true,\n      \"steppedLine\": false,\n      \"targets\": [\n        {\n          \"expr\":
     \"sum(rate(container_cpu_usage_seconds_total{cpu=\\\"total\\\",namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\",
-    pod!~\\\"$primary.*\\\", container!~\\\"POD|istio-proxy\\\"}[1m])) by (pod)\",\n
+    pod!~\\\"$primary.*\\\", container!~\\\"POD|istio-proxy\\\"}[5m])) by (pod)\",\n
     \         \"format\": \"time_series\",\n          \"hide\": false,\n          \"intervalFactor\":
     1,\n          \"legendFormat\": \"{{ pod }}\",\n          \"refId\": \"B\"\n        }\n
     \     ],\n      \"thresholds\": [],\n      \"timeFrom\": null,\n      \"timeRegions\":
@@ -2788,10 +2788,10 @@ data:
     \       },\n        {\n          \"alias\": \"transmited\",\n          \"color\":
     \"#f29191\"\n        }\n      ],\n      \"spaceLength\": 10,\n      \"stack\": false,\n
     \     \"steppedLine\": false,\n      \"targets\": [\n        {\n          \"expr\":
-    \"sum(rate (container_network_receive_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$primary.*\\\"}[1m]))
+    \"sum(rate (container_network_receive_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$primary.*\\\"}[5m]))
     \",\n          \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n
     \         \"legendFormat\": \"received\",\n          \"refId\": \"A\"\n        },\n
-    \       {\n          \"expr\": \"-sum (rate (container_network_transmit_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$primary.*\\\"}[1m]))\",\n
+    \       {\n          \"expr\": \"-sum (rate (container_network_transmit_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$primary.*\\\"}[5m]))\",\n
     \         \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n          \"legendFormat\":
     \"transmited\",\n          \"refId\": \"B\"\n        }\n      ],\n      \"thresholds\":
     [],\n      \"timeFrom\": null,\n      \"timeRegions\": [],\n      \"timeShift\":
@@ -2819,10 +2819,10 @@ data:
     \"received\",\n          \"color\": \"#f9d9f9\"\n        },\n        {\n          \"alias\":
     \"transmited\",\n          \"color\": \"#f29191\"\n        }\n      ],\n      \"spaceLength\":
     10,\n      \"stack\": false,\n      \"steppedLine\": false,\n      \"targets\":
-    [\n        {\n          \"expr\": \"sum(rate (container_network_receive_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\",pod!~\\\"$primary.*\\\"}[1m]))
+    [\n        {\n          \"expr\": \"sum(rate (container_network_receive_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\",pod!~\\\"$primary.*\\\"}[5m]))
     \",\n          \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n
     \         \"legendFormat\": \"received\",\n          \"refId\": \"A\"\n        },\n
-    \       {\n          \"expr\": \"-sum (rate (container_network_transmit_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\",pod!~\\\"$primary.*\\\"}[1m]))\",\n
+    \       {\n          \"expr\": \"-sum (rate (container_network_transmit_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\",pod!~\\\"$primary.*\\\"}[5m]))\",\n
     \         \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n          \"legendFormat\":
     \"transmited\",\n          \"refId\": \"B\"\n        }\n      ],\n      \"thresholds\":
     [],\n      \"timeFrom\": null,\n      \"timeRegions\": [],\n      \"timeShift\":
@@ -2854,13 +2854,13 @@ data:
     \     \"steppedLine\": false,\n      \"targets\": [\n        {\n          \"expr\":
     \"round(sum(irate(istio_requests_total{connection_security_policy=\\\"mutual_tls\\\",
     destination_workload_namespace=~\\\"$namespace\\\", destination_workload=~\\\"$primary\\\",
-    reporter=\\\"destination\\\"}[30s])) by (source_workload, source_workload_namespace,
+    reporter=\\\"source\\\"}[5m])) by (source_workload, source_workload_namespace,
     response_code), 0.001)\",\n          \"format\": \"time_series\",\n          \"hide\":
     false,\n          \"intervalFactor\": 1,\n          \"legendFormat\": \"{{ source_workload
     }}.{{ source_workload_namespace }} : {{ response_code }} (\U0001F510mTLS)\",\n          \"refId\":
     \"B\",\n          \"step\": 2\n        },\n        {\n          \"expr\": \"round(sum(irate(istio_requests_total{connection_security_policy!=\\\"mutual_tls\\\",
     destination_workload_namespace=~\\\"$namespace\\\", destination_workload=~\\\"$primary\\\",
-    reporter=\\\"destination\\\"}[30s])) by (source_workload, source_workload_namespace,
+    reporter=\\\"source\\\"}[5m])) by (source_workload, source_workload_namespace,
     response_code), 0.001)\",\n          \"format\": \"time_series\",\n          \"hide\":
     false,\n          \"intervalFactor\": 1,\n          \"legendFormat\": \"{{ source_workload
     }}.{{ source_workload_namespace }} : {{ response_code }}\",\n          \"refId\":
@@ -2890,13 +2890,13 @@ data:
     \     \"steppedLine\": false,\n      \"targets\": [\n        {\n          \"expr\":
     \"round(sum(irate(istio_requests_total{connection_security_policy=\\\"mutual_tls\\\",
     destination_workload_namespace=~\\\"$namespace\\\", destination_workload=~\\\"$canary\\\",
-    reporter=\\\"destination\\\"}[30s])) by (source_workload, source_workload_namespace,
+    reporter=\\\"source\\\"}[5m])) by (source_workload, source_workload_namespace,
     response_code), 0.001)\",\n          \"format\": \"time_series\",\n          \"hide\":
     false,\n          \"intervalFactor\": 1,\n          \"legendFormat\": \"{{ source_workload
     }}.{{ source_workload_namespace }} : {{ response_code }} (\U0001F510mTLS)\",\n          \"refId\":
     \"B\",\n          \"step\": 2\n        },\n        {\n          \"expr\": \"round(sum(irate(istio_requests_total{connection_security_policy!=\\\"mutual_tls\\\",
     destination_workload_namespace=~\\\"$namespace\\\", destination_workload=~\\\"$canary\\\",
-    reporter=\\\"destination\\\"}[30s])) by (source_workload, source_workload_namespace,
+    reporter=\\\"source\\\"}[5m])) by (source_workload, source_workload_namespace,
     response_code), 0.001)\",\n          \"format\": \"time_series\",\n          \"hide\":
     false,\n          \"intervalFactor\": 1,\n          \"legendFormat\": \"{{ source_workload
     }}.{{ source_workload_namespace }} : {{ response_code }}\",\n          \"refId\":
@@ -2925,13 +2925,13 @@ data:
     \     \"seriesOverrides\": [],\n      \"spaceLength\": 10,\n      \"stack\": false,\n
     \     \"steppedLine\": false,\n      \"targets\": [\n        {\n          \"expr\":
     \"round(sum(irate(istio_requests_total{connection_security_policy=\\\"mutual_tls\\\",
-    source_workload_namespace=~\\\"$namespace\\\", source_workload=~\\\"$primary\\\",
-    reporter=\\\"source\\\"}[30s])) by (destination_service, response_code), 0.001)\",\n
+    source_workload_namespace=~\\\"$namespace\\\", source_workload=~\\\".*-gateway-istio\\\",
+    reporter=\\\"source\\\"}[5m])) by (destination_service, response_code), 0.001)\",\n
     \         \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n          \"legendFormat\":
     \"{{ destination_service }} : {{ response_code }} (\U0001F510mTLS)\",\n          \"refId\":
     \"B\",\n          \"step\": 2\n        },\n        {\n          \"expr\": \"round(sum(irate(istio_requests_total{connection_security_policy!=\\\"mutual_tls\\\",
-    source_workload_namespace=~\\\"$namespace\\\", source_workload=~\\\"$primary\\\",
-    reporter=\\\"source\\\"}[30s])) by (destination_service, response_code), 0.001)\",\n
+    source_workload_namespace=~\\\"$namespace\\\", source_workload=~\\\".*-gateway-istio\\\",
+    reporter=\\\"source\\\"}[5m])) by (destination_service, response_code), 0.001)\",\n
     \         \"format\": \"time_series\",\n          \"hide\": false,\n          \"intervalFactor\":
     1,\n          \"legendFormat\": \"{{ destination_service }} : {{ response_code }}\",\n
     \         \"refId\": \"A\",\n          \"step\": 2\n        }\n      ],\n      \"thresholds\":
@@ -2959,13 +2959,13 @@ data:
     \"flot\",\n      \"seriesOverrides\": [],\n      \"spaceLength\": 10,\n      \"stack\":
     false,\n      \"steppedLine\": false,\n      \"targets\": [\n        {\n          \"expr\":
     \"round(sum(irate(istio_requests_total{connection_security_policy=\\\"mutual_tls\\\",
-    source_workload_namespace=~\\\"$namespace\\\", source_workload=~\\\"$canary\\\",
-    reporter=\\\"source\\\"}[30s])) by (destination_service, response_code), 0.001)\",\n
+    source_workload_namespace=~\\\"$namespace\\\", source_workload=~\\\".*-gateway-istio\\\",
+    reporter=\\\"source\\\"}[5m])) by (destination_service, response_code), 0.001)\",\n
     \         \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n          \"legendFormat\":
     \"{{ destination_service }} : {{ response_code }} (\U0001F510mTLS)\",\n          \"refId\":
     \"B\",\n          \"step\": 2\n        },\n        {\n          \"expr\": \"round(sum(irate(istio_requests_total{connection_security_policy!=\\\"mutual_tls\\\",
-    source_workload_namespace=~\\\"$namespace\\\", source_workload=~\\\"$canary\\\",
-    reporter=\\\"source\\\"}[30s])) by (destination_service, response_code), 0.001)\",\n
+    source_workload_namespace=~\\\"$namespace\\\", source_workload=~\\\".*-gateway-istio\\\",
+    reporter=\\\"source\\\"}[5m])) by (destination_service, response_code), 0.001)\",\n
     \         \"format\": \"time_series\",\n          \"hide\": false,\n          \"intervalFactor\":
     1,\n          \"legendFormat\": \"{{ destination_service }} : {{ response_code }}\",\n
     \         \"refId\": \"A\",\n          \"step\": 2\n        }\n      ],\n      \"thresholds\":
@@ -2981,13 +2981,13 @@ data:
     \         \"label\": null,\n          \"logBase\": 1,\n          \"max\": null,\n
     \         \"min\": null,\n          \"show\": false\n        }\n      ],\n      \"yaxis\":
     {\n        \"align\": false,\n        \"alignLevel\": null\n      }\n    }\n  ],\n
-    \ \"refresh\": \"10s\",\n  \"schemaVersion\": 16,\n  \"style\": \"dark\",\n  \"tags\":
+    \ \"refresh\": \"1m\",\n  \"schemaVersion\": 16,\n  \"style\": \"dark\",\n  \"tags\":
     [],\n  \"templating\": {\n    \"list\": [\n      {\n        \"allValue\": null,\n
     \       \"current\": null,\n        \"datasource\": \"prometheus\",\n        \"definition\":
     \"\",\n        \"hide\": 0,\n        \"includeAll\": false,\n        \"label\":
     \"Namespace\",\n        \"multi\": false,\n        \"name\": \"namespace\",\n        \"options\":
-    [],\n        \"query\": \"query_result(sum(istio_requests_total) by (destination_workload_namespace)
-    or sum(istio_tcp_sent_bytes_total) by (destination_workload_namespace))\",\n        \"refresh\":
+    [],\n        \"query\": \"sum(istio_requests_total) by (destination_workload_namespace)
+    or sum(istio_tcp_sent_bytes_total) by (destination_workload_namespace)\",\n        \"refresh\":
     1,\n        \"regex\": \"/.*_namespace=\\\"([^\\\"]*).*/\",\n        \"skipUrlSync\":
     false,\n        \"sort\": 0,\n        \"tagValuesQuery\": \"\",\n        \"tags\":
     [],\n        \"tagsQuery\": \"\",\n        \"type\": \"query\",\n        \"useTags\":
@@ -2995,19 +2995,19 @@ data:
     \       \"datasource\": \"prometheus\",\n        \"definition\": \"\",\n        \"hide\":
     0,\n        \"includeAll\": false,\n        \"label\": \"Primary\",\n        \"multi\":
     false,\n        \"name\": \"primary\",\n        \"options\": [],\n        \"query\":
-    \"query_result(sum(istio_requests_total{destination_workload_namespace=~\\\"$namespace\\\"})
-    by (destination_workload))\",\n        \"refresh\": 1,\n        \"regex\": \"/.*destination_workload=\\\"([^\\\"]*).*/\",\n
+    \"sum(istio_requests_total{destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\".*-primary\\\"})
+    by (destination_workload)\",\n        \"refresh\": 1,\n        \"regex\": \"/.*destination_workload=\\\"([^\\\"]*).*/\",\n
     \       \"skipUrlSync\": false,\n        \"sort\": 1,\n        \"tagValuesQuery\":
     \"\",\n        \"tags\": [],\n        \"tagsQuery\": \"\",\n        \"type\": \"query\",\n
     \       \"useTags\": false\n      },\n      {\n        \"allValue\": null,\n        \"current\":
     null,\n        \"datasource\": \"prometheus\",\n        \"definition\": \"\",\n
     \       \"hide\": 0,\n        \"includeAll\": false,\n        \"label\": \"Canary\",\n
     \       \"multi\": false,\n        \"name\": \"canary\",\n        \"options\": [],\n
-    \       \"query\": \"query_result(sum(istio_requests_total{destination_workload_namespace=~\\\"$namespace\\\"})
-    by (destination_workload))\",\n        \"refresh\": 1,\n        \"regex\": \"/.*destination_workload=\\\"([^\\\"]*).*/\",\n
+    \       \"query\": \"sum(istio_requests_total{destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\".*-canary\\\"})
+    by (destination_workload)\",\n        \"refresh\": 1,\n        \"regex\": \"/.*destination_workload=\\\"([^\\\"]*).*/\",\n
     \       \"skipUrlSync\": false,\n        \"sort\": 1,\n        \"tagValuesQuery\":
     \"\",\n        \"tags\": [],\n        \"tagsQuery\": \"\",\n        \"type\": \"query\",\n
-    \       \"useTags\": false\n      }\n    ]\n  },\n  \"time\": {\n    \"from\": \"now-5m\",\n
+    \       \"useTags\": false\n      }\n    ]\n  },\n  \"time\": {\n    \"from\": \"now-15m\",\n
     \   \"to\": \"now\"\n  },\n  \"timepicker\": {\n    \"refresh_intervals\": [\n      \"5s\",\n
     \     \"10s\",\n      \"30s\",\n      \"1m\",\n      \"5m\",\n      \"15m\",\n      \"30m\",\n
     \     \"1h\",\n      \"2h\",\n      \"1d\"\n    ],\n    \"time_options\": [\n      \"5m\",\n
