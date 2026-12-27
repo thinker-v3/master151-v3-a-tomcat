@@ -67,11 +67,11 @@ for m in d.get("status", {}).get("metricResults", []):
     ;;
   promote)
     echo "=== 人工审批：active 切到 preview 版本 ==="
-    kubectl -n "$NS" argo rollouts promote "$NAME"
+    kubectl argo rollouts -n "$NS" promote "$NAME"
     ;;
   abort)
     echo "=== 放弃预览：active 保持旧版本，清理 preview ==="
-    kubectl -n "$NS" argo rollouts abort "$NAME"
+    kubectl argo rollouts -n "$NS" abort "$NAME"
     ;;
   setver)
     echo "tomcat-3 是 GitOps 流水线（Argo CD 管理）：直接 patch 会被 selfHeal 还原。" >&2

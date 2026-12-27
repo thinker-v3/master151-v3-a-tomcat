@@ -52,7 +52,7 @@ auto-canary tomcat-3 abort                  # 放弃预览（active 保持旧版
 
 ## 回滚
 
-1. 切流后 10 分钟内（scaleDownDelaySeconds=600）旧 ReplicaSet 仍在：`kubectl -n tomcat-3 argo rollouts undo tomcat-3` 立即切回，同时把 Git 的 `APP_VERSION` 改回并 push 保持一致。
+1. 切流后 10 分钟内（scaleDownDelaySeconds=600）旧 ReplicaSet 仍在：`kubectl argo rollouts -n tomcat-3 undo tomcat-3` 立即切回，同时把 Git 的 `APP_VERSION` 改回并 push 保持一致。
 2. 已过保留期：`git revert` 发版提交并 push，走一次完整蓝绿预览后 promote 回旧版本。
 
 详细演练见 [docs/BLUE_GREEN.md](docs/BLUE_GREEN.md)。

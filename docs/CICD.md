@@ -83,7 +83,7 @@ auto-canary tomcat-3 promote
 auto-canary tomcat-3 abort
 
 # 4) 秒级回滚（旧 RS 保留 600s）
-kubectl -n tomcat-3 argo rollouts undo tomcat-3
+kubectl argo rollouts -n tomcat-3 undo tomcat-3
 # 并把 Git 的 APP_VERSION 改回并 push
 ```
 

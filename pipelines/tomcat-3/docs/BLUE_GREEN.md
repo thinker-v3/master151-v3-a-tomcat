@@ -46,7 +46,7 @@ auto-canary tomcat-3 promote
 auto-canary tomcat-3 traffic 20 active     # 应全部 v2
 
 # 4) 秒级回滚（10 分钟保留期内）
-kubectl -n tomcat-3 argo rollouts undo tomcat-3
+kubectl argo rollouts -n tomcat-3 undo tomcat-3
 auto-canary tomcat-3 traffic 20 active     # 应回到 v1
 # 同时把 Git 的 APP_VERSION 改回 v1 并 push，避免 Argo CD 再次拉回 v2
 
