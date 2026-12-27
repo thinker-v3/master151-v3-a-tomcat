@@ -23,8 +23,8 @@ kubectl apply -f cluster-ui/flagger-grafana.yaml      # istio-system 命名空�
 2. **避开 `flux-system` 默认入站拒绝策略**：`flux install` 自带 `allow-egress` NetworkPolicy 对 `flux-system` 全部 Pod 拒绝外部入站，因此把两个 UI 分别放在 `gitops-ui` 与 `istio-system`，并固定到 `master151-v3` + `hostNetwork`（151 到其他 worker 的 Pod IP 存在 VXLAN 不通问题，hostNetwork 直接走主机网络栈稳定可达）。
 3. **Flagger 侧的可视化边界**：Flagger 没有独立 Web 控制台，官方方案是 Prometheus 指标 + Grafana 看板；`flagger_canary_status` / `flagger_canary_weight` / `flagger_canary_metric_analysis` 等指标均可直接查询。
 4. **Istio Canary 看板适配（ambient + Prometheus 3.x）**：`flagger-grafana.yaml` 中 `istio.json` 已针对 151 环境修正，从上游官方看板重新渲染时须保留以下改动，否则面板会全部 `No data`：
-   - 变量查询去掉 Prometheus 3.x 已移除的 `query_result()`，`primary`/`canary` 分别按 `.*-primary` / `.*-canary` 过滤 `destination_workload`；
-   - 入站面板的 `reporter="destination"` 改为 `reporter="source"`（ambient 无边车，仅入口网关上报 source 侧 Istio 指标）；出站面板改用 `source_workload=~".*-gateway-istio"`；
+   - 变量查询去掉 Prometheus 3.x 已移除的 `query_result()`，并改为纯 series selector（Grafana 7.3 对不带 `query_result` 的变量走 `/api/v1/series?match[]=`，不接受 `sum(...) by (...)` 聚合）：`namespace` 用 `{__name__=~"istio_requests_total|istio_tcp_sent_bytes_total"}` + `destination_workload_namespace` 正则，`primary`/`canary` 分别按 `.*-primary` / `.*-canary` 过滤 `destination_workload`；默认选中 `tomcat-4` / `tomcat-4-primary`；
+   - 入站面板的 `reporter="destination"` 改为 `reporter="source"`（ambient 无边车，仅入口网关上报 source 侧 Istio 指标）；出站面板及 canary 资源面板排除/改用 `.*-gateway-istio`（无金丝雀时 `$canary` 为空，资源面板不会误把网关 Pod 当作 canary）；
    - 速率窗口 `[30s]` / `[1m]` 统一改为 `[5m]`，匹配 Prometheus `scrape_interval: 1m`（不足两个采样点时 `rate`/`irate` 无结果），刷新改为 `1m`、时间范围 `now-15m`。
    - 修改 ConfigMap 后执行 `POST /api/admin/provisioning/dashboards/reload`（admin/Flagger151）即可热加载；canary 面板仅在执行金丝雀、存在 `tomcat-4-canary` 流量时才有数据。
 
