@@ -22,6 +22,11 @@ kubectl apply -f cluster-ui/flagger-grafana.yaml      # istio-system 命名空�
 1. **不迁移 Flux 管理权**：只安装 Flux Operator 以获得 Mission Control Web UI，**不创建 `FluxInstance`**。原有 `flux install` 的 4 个控制器（source / kustomize / helm / notification）和 `GitRepository/flux-system`、`Kustomization/flux-system`、`Kustomization/tomcat-4` 保持不变，Operator 仅只读观测。
 2. **避开 `flux-system` 默认入站拒绝策略**：`flux install` 自带 `allow-egress` NetworkPolicy 对 `flux-system` 全部 Pod 拒绝外部入站，因此把两个 UI 分别放在 `gitops-ui` 与 `istio-system`，并固定到 `master151-v3` + `hostNetwork`（151 到其他 worker 的 Pod IP 存在 VXLAN 不通问题，hostNetwork 直接走主机网络栈稳定可达）。
 3. **Flagger 侧的可视化边界**：Flagger 没有独立 Web 控制台，官方方案是 Prometheus 指标 + Grafana 看板；`flagger_canary_status` / `flagger_canary_weight` / `flagger_canary_metric_analysis` 等指标均可直接查询。
+4. **Istio Canary 看板适配（ambient + Prometheus 3.x）**：`flagger-grafana.yaml` 中 `istio.json` 已针对 151 环境修正，从上游官方看板重新渲染时须保留以下改动，否则面板会全部 `No data`：
+   - 变量查询去掉 Prometheus 3.x 已移除的 `query_result()`，`primary`/`canary` 分别按 `.*-primary` / `.*-canary` 过滤 `destination_workload`；
+   - 入站面板的 `reporter="destination"` 改为 `reporter="source"`（ambient 无边车，仅入口网关上报 source 侧 Istio 指标）；出站面板改用 `source_workload=~".*-gateway-istio"`；
+   - 速率窗口 `[30s]` / `[1m]` 统一改为 `[5m]`，匹配 Prometheus `scrape_interval: 1m`（不足两个采样点时 `rate`/`irate` 无结果），刷新改为 `1m`、时间范围 `now-15m`。
+   - 修改 ConfigMap 后执行 `POST /api/admin/provisioning/dashboards/reload`（admin/Flagger151）即可热加载；canary 面板仅在执行金丝雀、存在 `tomcat-4-canary` 流量时才有数据。
 
 ## 常用验证
 
