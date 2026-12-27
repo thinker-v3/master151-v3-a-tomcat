@@ -2704,7 +2704,7 @@ data:
     false,\n      \"pointradius\": 5,\n      \"points\": false,\n      \"renderer\":
     \"flot\",\n      \"seriesOverrides\": [],\n      \"spaceLength\": 10,\n      \"stack\":
     true,\n      \"steppedLine\": false,\n      \"targets\": [\n        {\n          \"expr\":
-    \"sum(rate(container_cpu_usage_seconds_total{cpu=\\\"total\\\",namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\",
+    \"sum(rate(container_cpu_usage_seconds_total{cpu=\\\"total\\\",namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\", pod!~\\\".*-gateway-istio\\\",
     pod!~\\\"$primary.*\\\", container!~\\\"POD|istio-proxy\\\"}[5m])) by (pod)\",\n
     \         \"format\": \"time_series\",\n          \"hide\": false,\n          \"intervalFactor\":
     1,\n          \"legendFormat\": \"{{ pod }}\",\n          \"refId\": \"B\"\n        }\n
@@ -2758,7 +2758,7 @@ data:
     [],\n      \"nullPointMode\": \"null\",\n      \"percentage\": false,\n      \"pointradius\":
     5,\n      \"points\": false,\n      \"renderer\": \"flot\",\n      \"seriesOverrides\":
     [],\n      \"spaceLength\": 10,\n      \"stack\": true,\n      \"steppedLine\":
-    false,\n      \"targets\": [\n        {\n          \"expr\": \"sum(container_memory_working_set_bytes{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\",
+    false,\n      \"targets\": [\n        {\n          \"expr\": \"sum(container_memory_working_set_bytes{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\", pod!~\\\".*-gateway-istio\\\",
     pod!~\\\"$primary.*\\\", container!~\\\"POD|istio-proxy\\\"}) by (pod)\",\n          \"format\":
     \"time_series\",\n          \"hide\": false,\n          \"interval\": \"\",\n          \"intervalFactor\":
     1,\n          \"legendFormat\": \"{{ pod }}\",\n          \"refId\": \"B\"\n        }\n
@@ -2819,10 +2819,10 @@ data:
     \"received\",\n          \"color\": \"#f9d9f9\"\n        },\n        {\n          \"alias\":
     \"transmited\",\n          \"color\": \"#f29191\"\n        }\n      ],\n      \"spaceLength\":
     10,\n      \"stack\": false,\n      \"steppedLine\": false,\n      \"targets\":
-    [\n        {\n          \"expr\": \"sum(rate (container_network_receive_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\",pod!~\\\"$primary.*\\\"}[5m]))
+    [\n        {\n          \"expr\": \"sum(rate (container_network_receive_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\", pod!~\\\".*-gateway-istio\\\",pod!~\\\"$primary.*\\\"}[5m]))
     \",\n          \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n
     \         \"legendFormat\": \"received\",\n          \"refId\": \"A\"\n        },\n
-    \       {\n          \"expr\": \"-sum (rate (container_network_transmit_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\",pod!~\\\"$primary.*\\\"}[5m]))\",\n
+    \       {\n          \"expr\": \"-sum (rate (container_network_transmit_bytes_total{namespace=\\\"$namespace\\\",pod=~\\\"$canary.*\\\", pod!~\\\".*-gateway-istio\\\",pod!~\\\"$primary.*\\\"}[5m]))\",\n
     \         \"format\": \"time_series\",\n          \"intervalFactor\": 1,\n          \"legendFormat\":
     \"transmited\",\n          \"refId\": \"B\"\n        }\n      ],\n      \"thresholds\":
     [],\n      \"timeFrom\": null,\n      \"timeRegions\": [],\n      \"timeShift\":
@@ -2983,28 +2983,24 @@ data:
     {\n        \"align\": false,\n        \"alignLevel\": null\n      }\n    }\n  ],\n
     \ \"refresh\": \"1m\",\n  \"schemaVersion\": 16,\n  \"style\": \"dark\",\n  \"tags\":
     [],\n  \"templating\": {\n    \"list\": [\n      {\n        \"allValue\": null,\n
-    \       \"current\": null,\n        \"datasource\": \"prometheus\",\n        \"definition\":
+    \       \"current\": {\"selected\": true, \"text\": \"tomcat-4\", \"value\": \"tomcat-4\"},\n        \"datasource\": \"prometheus\",\n        \"definition\":
     \"\",\n        \"hide\": 0,\n        \"includeAll\": false,\n        \"label\":
     \"Namespace\",\n        \"multi\": false,\n        \"name\": \"namespace\",\n        \"options\":
-    [],\n        \"query\": \"sum(istio_requests_total) by (destination_workload_namespace)
-    or sum(istio_tcp_sent_bytes_total) by (destination_workload_namespace)\",\n        \"refresh\":
-    1,\n        \"regex\": \"/.*_namespace=\\\"([^\\\"]*).*/\",\n        \"skipUrlSync\":
+    [],\n        \"query\": \"{__name__=~\\\"istio_requests_total|istio_tcp_sent_bytes_total\\\"}\",\n        \"refresh\":
+    1,\n        \"regex\": \"/.*destination_workload_namespace=\\\"([^\\\"]*).*/\",\n        \"skipUrlSync\":
     false,\n        \"sort\": 0,\n        \"tagValuesQuery\": \"\",\n        \"tags\":
     [],\n        \"tagsQuery\": \"\",\n        \"type\": \"query\",\n        \"useTags\":
-    false\n      },\n      {\n        \"allValue\": null,\n        \"current\": null,\n
+    false\n      },\n      {\n        \"allValue\": null,\n        \"current\": {\"selected\": true, \"text\": \"tomcat-4-primary\", \"value\": \"tomcat-4-primary\"},\n
     \       \"datasource\": \"prometheus\",\n        \"definition\": \"\",\n        \"hide\":
     0,\n        \"includeAll\": false,\n        \"label\": \"Primary\",\n        \"multi\":
-    false,\n        \"name\": \"primary\",\n        \"options\": [],\n        \"query\":
-    \"sum(istio_requests_total{destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\".*-primary\\\"})
-    by (destination_workload)\",\n        \"refresh\": 1,\n        \"regex\": \"/.*destination_workload=\\\"([^\\\"]*).*/\",\n
+    false,\n        \"name\": \"primary\",\n        \"options\": [],\n        \"query\": \"istio_requests_total{destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\".*-primary\\\"}\",\n        \"refresh\": 1,\n        \"regex\": \"/.*destination_workload=\\\"([^\\\"]*).*/\",\n
     \       \"skipUrlSync\": false,\n        \"sort\": 1,\n        \"tagValuesQuery\":
     \"\",\n        \"tags\": [],\n        \"tagsQuery\": \"\",\n        \"type\": \"query\",\n
     \       \"useTags\": false\n      },\n      {\n        \"allValue\": null,\n        \"current\":
     null,\n        \"datasource\": \"prometheus\",\n        \"definition\": \"\",\n
     \       \"hide\": 0,\n        \"includeAll\": false,\n        \"label\": \"Canary\",\n
     \       \"multi\": false,\n        \"name\": \"canary\",\n        \"options\": [],\n
-    \       \"query\": \"sum(istio_requests_total{destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\".*-canary\\\"})
-    by (destination_workload)\",\n        \"refresh\": 1,\n        \"regex\": \"/.*destination_workload=\\\"([^\\\"]*).*/\",\n
+    \       \"query\": \"istio_requests_total{destination_workload_namespace=~\\\"$namespace\\\",destination_workload=~\\\".*-canary\\\"}\",\n        \"refresh\": 1,\n        \"regex\": \"/.*destination_workload=\\\"([^\\\"]*).*/\",\n
     \       \"skipUrlSync\": false,\n        \"sort\": 1,\n        \"tagValuesQuery\":
     \"\",\n        \"tags\": [],\n        \"tagsQuery\": \"\",\n        \"type\": \"query\",\n
     \       \"useTags\": false\n      }\n    ]\n  },\n  \"time\": {\n    \"from\": \"now-15m\",\n
