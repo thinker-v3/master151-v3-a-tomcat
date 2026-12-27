@@ -1,0 +1,42 @@
+# 蓝绿流量路由：两条 VirtualService 固定 100% 指向各自 Service，不做权重切分。
+# 切换动作发生在 Service selector（由 Argo Rollouts 修改 rollouts-pod-template-hash），
+# 因此 VirtualService 无需 ignoreDifferences，也不会出现 GitOps 与控制器争抢权重的问题。
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: tomcat-3-active
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+    role: active
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - tomcat-3-gateway-legacy
+  http:
+    - route:
+        - destination:
+            host: tomcat-3-active
+            port:
+              number: 8080
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: tomcat-3-preview
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+    role: preview
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - tomcat-3-preview-gateway-legacy
+  http:
+    - route:
+        - destination:
+            host: tomcat-3-preview
+            port:
+              number: 8080

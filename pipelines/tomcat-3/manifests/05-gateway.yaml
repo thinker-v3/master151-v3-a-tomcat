@@ -1,0 +1,83 @@
+# 蓝绿双入口网关（两段配合，各自使用独立的一组 Envoy 网关 Pod）：
+# 1) active 网关 tomcat-3-gateway         -> Service tomcat-3-gateway-istio        （NodePort 30090，线上入口）
+# 2) preview 网关 tomcat-3-preview-gateway -> Service tomcat-3-preview-gateway-istio（NodePort 30096，切流前验收）
+# Istio 控制器生成的两个 Service 不归 Argo CD 管，由 scripts/bootstrap.sh 一次性固定 NodePort。
+# ambient 模式下外部 NodePort 请求需走入口网关；-blueGreen 不涉及权重改写，
+# 两个 VirtualService 固定指向各自 Service，没有 Argo CD selfHeal 与控制器争抢权重的问题。
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: tomcat-3-gateway
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+    role: active
+  annotations:
+    networking.istio.io/service-type: NodePort
+spec:
+  gatewayClassName: istio
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: tomcat-3-gateway-legacy
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+    role: active
+spec:
+  selector:
+    gateway.networking.k8s.io/gateway-name: tomcat-3-gateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: tomcat-3-preview-gateway
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+    role: preview
+  annotations:
+    networking.istio.io/service-type: NodePort
+spec:
+  gatewayClassName: istio
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: tomcat-3-preview-gateway-legacy
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+    role: preview
+spec:
+  selector:
+    gateway.networking.k8s.io/gateway-name: tomcat-3-preview-gateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"

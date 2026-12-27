@@ -63,3 +63,28 @@ auto-canary tomcat-4 drill v9          # 强制失败演练：连续 5 次判定
 ```
 
 判定口径与 Argo Rollouts 一致（5xx ≤ 5%、P95 ≤ 2000ms，Prometheus `istio-system`），需持续打流量；Flux 资源看 Mission Control（<http://10.20.50.151:30094/>），Flagger 金丝雀看官方 Grafana `Istio Canary` 看板（<http://10.20.50.151:30095/>，`admin/Flagger151`），也可用 `kubectl describe canary` / Event 查看。
+
+## 5. 蓝绿发布实验（tomcat-3 · Argo CD + Argo Rollouts Blue-Green）
+
+```bash
+# 1) 一次性引导：创建 Application tomcat-3 + 固定 active 30090 / preview 30096
+GITEA_TOKEN=*** bash argocd/scripts/setup-tomcat-3.sh
+bash pipelines/tomcat-3/scripts/verify.sh
+
+# 2) 改 pipelines/tomcat-3/manifests/07-rollout.yaml 的 APP_VERSION 并 push 到 Gitea
+auto-canary tomcat-3 watch 30           # 观察新旧 RS 与门禁，直到 Paused
+auto-canary tomcat-3 status             # active/preview Service 的 selector hash
+auto-canary tomcat-3 traffic 20 active  # 线上仍为旧版本
+auto-canary tomcat-3 traffic 20 preview # 预览已是新版本
+auto-canary tomcat-3 runs               # prePromotionAnalysis 采样
+
+# 3) 人工审批切流 / 放弃预览
+auto-canary tomcat-3 promote
+auto-canary tomcat-3 abort
+
+# 4) 秒级回滚（旧 RS 保留 600s）
+kubectl -n tomcat-3 argo rollouts undo tomcat-3
+# 并把 Git 的 APP_VERSION 改回并 push
+```
+
+与金丝雀的核心差别：不按权重渐进，active 一次翻转；无需忽略 VirtualService 权重，只需忽略两个 Service 的 `.spec.selector.rollouts-pod-template-hash`。完整演练见 [pipelines/tomcat-3/docs/BLUE_GREEN.md](../pipelines/tomcat-3/docs/BLUE_GREEN.md)。

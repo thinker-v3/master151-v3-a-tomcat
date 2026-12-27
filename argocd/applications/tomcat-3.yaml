@@ -1,0 +1,44 @@
+# Argo CD Application：tomcat-3（蓝绿发布 Blue-Green，GitOps 模式）。
+# 唯一事实来源：Gitea 仓库的 pipelines/tomcat-3/manifests。
+# 发布：改 manifests/07-rollout.yaml 的 APP_VERSION 并 push，Argo CD 自动 Sync ->
+#   Argo Rollouts 起新 RS 挂 preview -> prePromotionAnalysis 门禁 -> 人工 promote 切 active。
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tomcat-3
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/part-of: master151-v3-a-tomcat
+    app.kubernetes.io/instance: tomcat-3-blue-green
+    strategy: blue-green
+spec:
+  project: default
+  source:
+    repoURL: http://10.20.50.151:30085/giteaadmin/master151-v3-a-tomcat.git
+    targetRevision: main
+    path: pipelines/tomcat-3/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tomcat-3
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ApplyOutOfSyncOnly=true
+  ignoreDifferences:
+    # 蓝绿切换靠 Argo Rollouts 给 active/preview Service 追加 rollouts-pod-template-hash；
+    # 不允许 Argo CD selfHeal 把这个字段还原成 Git 里的空 selector。
+    # 注意：与金丝雀不同，蓝绿无需忽略 VirtualService 权重（VS 固定 100% 指向各自 Service）。
+    - group: ""
+      kind: Service
+      name: tomcat-3-active
+      jqPathExpressions:
+        - .spec.selector.rollouts-pod-template-hash
+    - group: ""
+      kind: Service
+      name: tomcat-3-preview
+      jqPathExpressions:
+        - .spec.selector.rollouts-pod-template-hash

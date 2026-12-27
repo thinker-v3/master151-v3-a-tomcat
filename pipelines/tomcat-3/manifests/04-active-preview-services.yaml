@@ -1,0 +1,38 @@
+# 蓝绿双 Service：selector 只写 app=tomcat-3，
+# Argo Rollouts 控制器会自动追加 rollouts-pod-template-hash=<ReplicaSet hash>：
+#   tomcat-3-active  -> 当前线上 active ReplicaSet（VirtualService tomcat-3-active 指向它）
+#   tomcat-3-preview -> 新版本 ReplicaSet（VirtualService tomcat-3-preview 指向它，供切流前验收）
+# promote 时控制器仅把 activeService 的 selector hash 翻转到新 RS，实现一次性全量切换。
+apiVersion: v1
+kind: Service
+metadata:
+  name: tomcat-3-active
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+spec:
+  type: ClusterIP
+  selector:
+    app: tomcat-3
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tomcat-3-preview
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+spec:
+  type: ClusterIP
+  selector:
+    app: tomcat-3
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

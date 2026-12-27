@@ -1,0 +1,18 @@
+# 原始业务 Service：ClusterIP 稳定标识，不直接承接外部流量。
+# 蓝绿流量入口为 tomcat-3-active（active 网关）与 tomcat-3-preview（preview 网关）。
+apiVersion: v1
+kind: Service
+metadata:
+  name: tomcat-3
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+spec:
+  type: ClusterIP
+  selector:
+    app: tomcat-3
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

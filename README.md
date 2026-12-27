@@ -9,10 +9,10 @@ master151-v3-a 集群（K8s v1.38.0 / Istio 1.32.2 ambient / 151–154）上的 
 |---|---|---|---|---|---|
 | `tomcat-1` | `tomcat-1` | <http://10.20.50.151:30088/> | `v2` | 已部署 · 自动金丝雀已验证 | [pipelines/tomcat-1](pipelines/tomcat-1/README.md) |
 | `tomcat-2` | `tomcat-2` | <http://10.20.50.151:30089/> | `v2` | 已部署 · **GitOps 模式（Argo CD 纳管）** | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
-| `tomcat-3` | `tomcat-3` | —（未启用） | — | 空目录占位 · 未部署 | `pipelines/tomcat-3/`（空） |
+| `tomcat-3` | `tomcat-3` | <http://10.20.50.151:30090/>（preview `30096`） | `v1` | 已部署 · **蓝绿发布（Argo CD + Argo Rollouts Blue-Green）** | [pipelines/tomcat-3](pipelines/tomcat-3/README.md) |
 | `tomcat-4` | `tomcat-4` | <http://10.20.50.151:30093/> | `v3` | 已部署 · **Flux + Flagger 1.45.0 GitOps 金丝雀** | [pipelines/tomcat-4](pipelines/tomcat-4/README.md) |
 
-> 同一集群并存三套金丝雀方案，便于对照学习：**`tomcat-1` = Argo Rollouts 脚本模式**（`deploy.sh` + `auto-canary setver` 直接 patch，30088）；**`tomcat-2` = Argo CD + Argo Rollouts GitOps 多环境模式**（Argo CD 同步 `pipelines/tomcat-2/overlays/{prod,test,dev}`，30089/30092/30091）；**`tomcat-4` = Flux + Flagger GitOps 模式**（Flux 2.10.2 从 Gitea `main` 同步静态清单，Flagger `Canary` + `MetricTemplate` 判定与流量切换，30093）。两组 GitOps 链路分别采用各自原生生态；可观测界面见 [cluster-ui](cluster-ui/README.md)：Flux Mission Control（30094）+ Flagger Grafana Istio Canary 看板（30095）。`tomcat-3` 仍为空目录占位（仅 `.gitkeep`，NodePort 30090 空闲），需要时执行 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`。
+> 同一集群并存三条金丝雀链路 + 一条蓝绿链路，便于按变更风险对照选型：**`tomcat-1` = Argo Rollouts 脚本模式**（`deploy.sh` + `auto-canary setver` 直接 patch，30088）；**`tomcat-2` = Argo CD + Argo Rollouts GitOps 多环境金丝雀**（Argo CD 同步 `pipelines/tomcat-2/overlays/{prod,test,dev}`，30089/30092/30091）；**`tomcat-4` = Flux + Flagger GitOps 金丝雀**（Flux 2.10.2 从 Gitea `main` 同步静态清单，Flagger `Canary` + `MetricTemplate` 判定与流量切换，30093）；**`tomcat-3` = Argo CD + Argo Rollouts 蓝绿发布（Blue-Green）**（active 30090 / preview 30096，prePromotionAnalysis 门禁 + 人工 promote，整批切换与秒级回退）。可观测界面见 [cluster-ui](cluster-ui/README.md)：Flux Mission Control（30094）+ Flagger Grafana Istio Canary 看板（30095）。
 
 ## 目录规范
 
@@ -32,7 +32,7 @@ master151-v3-a-tomcat/
 │   ├── _template/               新流水线模板（占位符 __NAME__/__NODE_PORT__/__VERSION__）
 │   ├── tomcat-1/                已部署 · 脚本/kubectl 模式
 │   ├── tomcat-2/                已部署 · GitOps 模式（Argo CD 纳管）
-│   ├── tomcat-3/                空目录占位（仅 .gitkeep，未部署）
+│   ├── tomcat-3/                已部署 · 蓝绿发布（Argo CD + Argo Rollouts Blue-Green）
 │   └── tomcat-4/                已部署 · Flux GitOps + Flagger 自动金丝雀
 ├── scripts/
 │   ├── new-pipeline.sh          从模板生成新流水线
@@ -64,13 +64,13 @@ pipelines/<name>/
 ### 1. 新建一条流水线并部署
 
 ```bash
-# 生成目录（name / nodePort / 初始版本）
-bash scripts/new-pipeline.sh tomcat-3 30090 v1
+# 生成目录（name / nodePort / 初始版本）；tomcat-1~4 已占用，新流水线换名并先登记端口
+bash scripts/new-pipeline.sh tomcat-5 30097 v1
 # 提交推送到 Gitee/GitHub（先 pull 再 push）
 
 # 同步到 151 并部署
-scp -r pipelines/tomcat-3 root@10.20.50.151:/root/canary/tomcat-3
-ssh root@10.20.50.151 'bash /root/canary/tomcat-3/scripts/deploy.sh'
+scp -r pipelines/tomcat-5 root@10.20.50.151:/root/canary/tomcat-5
+ssh root@10.20.50.151 'bash /root/canary/tomcat-5/scripts/deploy.sh'
 ```
 
 ### 1b. GitOps 模式（以 tomcat-2 为样板）
@@ -113,4 +113,4 @@ auto-canary tomcat-1 setver v3    # 改 APP_VERSION，触发自动金丝雀
 - 实验路线：[docs/CICD.md](docs/CICD.md)
 - GitOps 平台：[argocd/README.md](argocd/README.md) · [argocd/docs/GITOPS.md](argocd/docs/GITOPS.md)
 - Flux / Flagger Web UI：[cluster-ui/README.md](cluster-ui/README.md)（Flux Mission Control `30094` · Flagger Grafana `30095` `admin/Flagger151`）
-- 流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)（Argo Rollouts 脚本模式）· [pipelines/tomcat-2](pipelines/tomcat-2/README.md)（Argo CD + Argo Rollouts GitOps 多环境）· [pipelines/tomcat-4](pipelines/tomcat-4/README.md)（Flux + Flagger GitOps 模式）· `tomcat-3` 为空目录占位
+- 流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)（Argo Rollouts 脚本模式）· [pipelines/tomcat-2](pipelines/tomcat-2/README.md)（Argo CD + Argo Rollouts GitOps 多环境金丝雀）· [pipelines/tomcat-3](pipelines/tomcat-3/README.md)（Argo CD + Argo Rollouts 蓝绿发布）· [pipelines/tomcat-4](pipelines/tomcat-4/README.md)（Flux + Flagger GitOps 金丝雀）

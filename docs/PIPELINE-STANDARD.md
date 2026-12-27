@@ -23,10 +23,10 @@ NodePort 全局唯一，新流水线先在此登记再创建：
 |---|---|---|---|---|
 | tomcat-1 | 30088 | <http://10.20.50.151:30088/> | v2 | 已部署运行 |
 | tomcat-2 | 30089 | <http://10.20.50.151:30089/> | v2 | 已部署 · GitOps 模式（Argo CD Application `tomcat-2` 纳管） |
-| tomcat-3 | 30090 | <http://10.20.50.151:30090/> | — | 空目录占位 · 未部署（目录仅 .gitkeep，端口空闲） |
-| tomcat-4 | 30093 | <http://10.20.50.151:30093/> | v2 | 已部署 · Flagger 1.45.0（脚本模式，`Canary` CR） |
+| tomcat-3 | 30090（preview `30096`） | <http://10.20.50.151:30090/> | v1 | 已部署 · 蓝绿发布（Argo CD + Argo Rollouts Blue-Green） |
+| tomcat-4 | 30093 | <http://10.20.50.151:30093/> | v3 | 已部署 · Flux + Flagger 1.45.0 GitOps 金丝雀 |
 
-> 复用空占位目录：直接 `bash scripts/new-pipeline.sh tomcat-3 30090 v1`，脚本会自动清掉 `.gitkeep` 并按模板生成全部文件。
+> 蓝绿预览入口固定 `30096`（`pipelines/tomcat-3/pipeline.env` 的 `PREVIEW_NODE_PORT`，由 `bootstrap.sh` 校验空闲后固定）。
 
 已占用端口：30081 Kiali、30082/30083 Argo CD、30085/30086 Gitea、31234 Hubble UI、32124 tomcat-1 网关 15021。
 下一个可用建议值：`30091` 起递增。
@@ -82,18 +82,27 @@ GitOps 流水线的引导步骤：Gitea 建仓库并推送 → `GITEA_TOKEN=<tok
 - Flagger 自动创建 `-primary`/`-canary` Deployment、三个 Service 与 `VirtualService/tomcat-4`；网关 Service `tomcat-4-gateway-istio` 的 NodePort 30093 由 `deploy.sh` 固定。
 - Web UI：Flux Mission Control（30094，免登录）与 Flagger 官方 Grafana `Istio Canary` 看板（30095，`admin/Flagger151`）；CLI 状态用 `kubectl get/describe canary` 或 `auto-canary tomcat-4 status|runs|watch`。详见 [cluster-ui/README.md](../cluster-ui/README.md) 与 [pipelines/tomcat-4/docs/FLAGGER_CANARY.md](../pipelines/tomcat-4/docs/FLAGGER_CANARY.md)。
 
+## 3.3 蓝绿模式（样板 `tomcat-3`）
+
+`tomcat-3` 使用 Argo CD + Argo Rollouts `strategy.blueGreen`，与金丝雀形成发布策略对照：
+
+- 清单：`pipelines/tomcat-3/manifests/`，`04-active-preview-services.yaml` 定义 `active`/`preview` 两个 Service，`05-gateway.yaml` 定义两套入口网关（30090 / 30096），`06-virtualservice.yaml` 固定 100% 指向各自 Service，`07-rollout.yaml` 为蓝绿策略与 `APP_VERSION`，`08-analysis-template.yaml` 为 preview 门禁指标。
+- 流程：改 `07-rollout.yaml` 的 `APP_VERSION` 并 push → Argo CD 同步 → 新 RS 挂 preview → `prePromotionAnalysis` 判定 → 通过后 `Paused` 等人工 `auto-canary tomcat-3 promote`；失败自动 abort，active 不受影响。
+- `autoPromotionEnabled: false`、`scaleDownDelaySeconds: 600`（旧 RS 保留 10 分钟便于秒级回退）；Git 是目标版本与策略的事实来源，`promote/abort` 是运行时审批闸门。
+- Application `argocd/applications/tomcat-3.yaml` 只需忽略两个 Service 的 `.spec.selector.rollouts-pod-template-hash`，**不需要**忽略 VirtualService 权重（蓝绿不改权重）。详见 [pipelines/tomcat-3/docs/BLUE_GREEN.md](../pipelines/tomcat-3/docs/BLUE_GREEN.md)。
+
 ## 4. 新增流水线流程
 
 ```bash
-# 1) 生成（在本地仓库根目录）
-bash scripts/new-pipeline.sh tomcat-3 30090 v1
+# 1) 生成（在本地仓库根目录，tomcat-1~4 已占用；新流水线换名并登记端口）
+bash scripts/new-pipeline.sh tomcat-5 30097 v1
 # 2) 检查并更新本文件与根 README 的流水线清单
 # 3) 提交推送（先 pull 再 push）
 # 4) 同步到 151 并部署
-scp -r pipelines/tomcat-3 root@10.20.50.151:/root/canary/tomcat-3
-ssh root@10.20.50.151 'bash /root/canary/tomcat-3/scripts/deploy.sh'
+scp -r pipelines/tomcat-5 root@10.20.50.151:/root/canary/tomcat-5
+ssh root@10.20.50.151 'bash /root/canary/tomcat-5/scripts/deploy.sh'
 # 5) 验证
-ssh root@10.20.50.151 'bash /root/canary/tomcat-3/scripts/verify.sh'
+ssh root@10.20.50.151 'bash /root/canary/tomcat-5/scripts/verify.sh'
 ```
 
 `new-pipeline.sh` 会自动校验名称/端口合法性、替换占位符并检查是否有残留占位符。
@@ -114,6 +123,7 @@ ssh root@10.20.50.151 'bash /root/canary/tomcat-3/scripts/verify.sh'
 auto-canary list
 auto-canary <name> status|runs|watch [N]|traffic [N]|setver <vN>
 # Flagger 流水线（tomcat-4）额外支持 drill <vN>（强制失败自动回滚演练）
+# 蓝绿流水线（tomcat-3）额外支持 promote / abort / traffic [N] preview
 ```
 
 部署流水线时同步更新操作台与脚本：
@@ -121,5 +131,5 @@ auto-canary <name> status|runs|watch [N]|traffic [N]|setver <vN>
 ```bash
 ssh root@10.20.50.151 'mkdir -p /root/canary'
 scp scripts/auto-canary root@10.20.50.151:/usr/local/bin/auto-canary
-scp -r pipelines/tomcat-3 root@10.20.50.151:/root/canary/tomcat-3
+scp -r pipelines/tomcat-5 root@10.20.50.151:/root/canary/tomcat-5
 ```

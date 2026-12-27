@@ -1,0 +1,54 @@
+# 蓝绿切流前门禁：对 preview Service 的入口网关指标做判定。
+# 新版本先挂 preview，通过 prePromotionAnalysis 才会进入「等待人工 promote」；
+# 任一指标触发 failureCondition 即自动 abort，active 保持旧版本不中断。
+# 演练强制失败：临时把 latency-threshold 调到 1（并持续打 preview 流量）即可触发。
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: tomcat-3-preview-gate
+  namespace: tomcat-3
+  labels:
+    app: tomcat-3
+spec:
+  args:
+    - name: preview-service
+      value: tomcat-3-preview
+    - name: error-threshold
+      value: "0.05"
+    - name: latency-threshold
+      value: "2000"
+  metrics:
+    - name: preview-5xx-rate
+      initialDelay: 10s
+      interval: 10s
+      count: 3
+      failureLimit: 0
+      provider:
+        prometheus:
+          address: http://prometheus-server.istio-system.svc.cluster.local
+          query: |
+            (
+              sum(rate(istio_requests_total{destination_service_name="{{args.preview-service}}",response_code=~"5.."}[1m]))
+              or vector(0)
+            )
+            /
+            (
+              sum(rate(istio_requests_total{destination_service_name="{{args.preview-service}}"}[1m]))
+              or vector(1)
+            )
+      failureCondition: "result[0] > {{args.error-threshold}}"
+
+    - name: preview-p95-latency
+      initialDelay: 10s
+      interval: 10s
+      count: 3
+      failureLimit: 0
+      provider:
+        prometheus:
+          address: http://prometheus-server.istio-system.svc.cluster.local
+          query: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (rate(istio_request_duration_milliseconds_bucket{destination_service_name="{{args.preview-service}}"}[1m]))
+            ) or vector(0)
+      failureCondition: "result[0] > {{args.latency-threshold}}"
