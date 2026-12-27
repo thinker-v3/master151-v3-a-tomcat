@@ -82,9 +82,8 @@ auto-canary tomcat-3 runs               # prePromotionAnalysis 采样
 auto-canary tomcat-3 promote
 auto-canary tomcat-3 abort
 
-# 4) 秒级回滚（旧 RS 保留 600s）
-kubectl argo rollouts -n tomcat-3 undo tomcat-3
-# 并把 Git 的 APP_VERSION 改回并 push
+# 4) 回滚：改 Git 的 APP_VERSION 并 push（undo 会被 selfHeal 拉回）
+# 目标为已知稳定 RS 时秒级切回 active，旧 RS 保留 600s
 ```
 
 与金丝雀的核心差别：不按权重渐进，active 一次翻转；无需忽略 VirtualService 权重，只需忽略两个 Service 的 `.spec.selector.rollouts-pod-template-hash`。完整演练见 [pipelines/tomcat-3/docs/BLUE_GREEN.md](../pipelines/tomcat-3/docs/BLUE_GREEN.md)。

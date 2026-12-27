@@ -52,7 +52,7 @@ auto-canary tomcat-3 abort                  # 放弃预览（active 保持旧版
 
 ## 回滚
 
-1. 切流后 10 分钟内（scaleDownDelaySeconds=600）旧 ReplicaSet 仍在：`kubectl argo rollouts -n tomcat-3 undo tomcat-3` 立即切回，同时把 Git 的 `APP_VERSION` 改回并 push 保持一致。
+1. Git 是唯一事实来源：把 `07-rollout.yaml` 的 `APP_VERSION` 改回并 push。若目标版本是已知稳定 RS，Argo Rollouts 直接秒级切回 active（旧 RS 在 `scaleDownDelaySeconds=600` 保留期内）；否则走一次反向蓝绿预览 + `promote`。不要单独执行 `kubectl argo rollouts undo`——会被 Argo CD `selfHeal` 拉回 Git 中的版本。
 2. 已过保留期：`git revert` 发版提交并 push，走一次完整蓝绿预览后 promote 回旧版本。
 
 详细演练见 [docs/BLUE_GREEN.md](docs/BLUE_GREEN.md)。
