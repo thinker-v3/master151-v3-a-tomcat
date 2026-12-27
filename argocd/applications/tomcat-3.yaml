@@ -36,9 +36,9 @@ spec:
       kind: Service
       name: tomcat-3-active
       jqPathExpressions:
-        - .spec.selector.rollouts-pod-template-hash
+        - .spec.selector."rollouts-pod-template-hash"
     - group: ""
       kind: Service
       name: tomcat-3-preview
       jqPathExpressions:
-        - .spec.selector.rollouts-pod-template-hash
+        - .spec.selector."rollouts-pod-template-hash"
