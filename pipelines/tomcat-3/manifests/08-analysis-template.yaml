@@ -17,10 +17,12 @@ spec:
       value: "0.05"
     - name: latency-threshold
       value: "2000"
+  # 注意：集群 Prometheus 全局 scrape_interval=1m，窗口必须 >= 2m（用 increase[2m]），
+  # 否则 rate[1m] 取不到两个采样点；无样本时返回 -1 并判失败，避免 or vector(0) 造成「假通过」。
   metrics:
     - name: preview-5xx-rate
-      initialDelay: 10s
-      interval: 10s
+      initialDelay: 60s
+      interval: 20s
       count: 3
       failureLimit: 0
       provider:
@@ -28,19 +30,16 @@ spec:
           address: http://prometheus-server.istio-system.svc.cluster.local
           query: |
             (
-              sum(rate(istio_requests_total{destination_service_name="{{args.preview-service}}",response_code=~"5.."}[1m]))
-              or vector(0)
+              sum(increase(istio_requests_total{destination_service_name="{{args.preview-service}}",response_code=~"5.."}[2m]))
+              /
+              clamp_min(sum(increase(istio_requests_total{destination_service_name="{{args.preview-service}}"}[2m])), 1)
             )
-            /
-            (
-              sum(rate(istio_requests_total{destination_service_name="{{args.preview-service}}"}[1m]))
-              or vector(1)
-            )
-      failureCondition: "result[0] > {{args.error-threshold}}"
+            or vector(-1)
+      failureCondition: "(result[0] > {{args.error-threshold}}) or (result[0] < 0)"
 
     - name: preview-p95-latency
-      initialDelay: 10s
-      interval: 10s
+      initialDelay: 60s
+      interval: 20s
       count: 3
       failureLimit: 0
       provider:
@@ -49,6 +48,6 @@ spec:
           query: |
             histogram_quantile(
               0.95,
-              sum by (le) (rate(istio_request_duration_milliseconds_bucket{destination_service_name="{{args.preview-service}}"}[1m]))
-            ) or vector(0)
-      failureCondition: "result[0] > {{args.latency-threshold}}"
+              sum by (le) (increase(istio_request_duration_milliseconds_bucket{destination_service_name="{{args.preview-service}}"}[2m]))
+            ) or vector(-1)
+      failureCondition: "(result[0] > {{args.latency-threshold}}) or (result[0] < 0)"
