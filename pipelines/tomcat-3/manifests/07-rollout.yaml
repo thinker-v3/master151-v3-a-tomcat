@@ -61,7 +61,7 @@ spec:
           env:
             # 版本标识：发布新版本时改成 v2 并 push 即触发蓝绿预览与门禁。
             - name: APP_VERSION
-              value: "v3"
+              value: "v4"
             - name: APP_MODE
               value: "blue-green"
             - name: POD_NAME

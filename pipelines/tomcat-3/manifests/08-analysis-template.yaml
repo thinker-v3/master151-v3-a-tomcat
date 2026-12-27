@@ -17,11 +17,13 @@ spec:
       value: "0.05"
     - name: latency-threshold
       value: "2000"
-  # 注意：集群 Prometheus 全局 scrape_interval=1m，窗口必须 >= 2m（用 increase[2m]），
+  # 注意：① 集群 Prometheus 全局 scrape_interval=1m，窗口必须 >= 2m（用 increase[2m]），
   # 否则 rate[1m] 取不到两个采样点；无样本时返回 -1 并判失败，避免 or vector(0) 造成「假通过」。
+  # ② preview 从旧 RS 切到新 RS 的瞬间，新 Pod 未就绪会短暂返回 503；initialDelay=150s
+  # 让 [2m] 采样窗口完全落在预热完成之后，避免把冷启动 503 误判为版本缺陷。
   metrics:
     - name: preview-5xx-rate
-      initialDelay: 60s
+      initialDelay: 150s
       interval: 20s
       count: 3
       failureLimit: 0
@@ -38,7 +40,7 @@ spec:
       failureCondition: "(result[0] > {{args.error-threshold}}) or (result[0] < 0)"
 
     - name: preview-p95-latency
-      initialDelay: 60s
+      initialDelay: 150s
       interval: 20s
       count: 3
       failureLimit: 0
