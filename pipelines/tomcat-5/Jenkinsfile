@@ -1,0 +1,136 @@
+// tomcat-5 · Jenkins CI/CD + Argo Rollouts 自动金丝雀流水线
+// 由 Jenkins Job tomcat-5-canary 从 Gitea main 的 pipelines/tomcat-5/Jenkinsfile 加载。
+// 流程：Checkout -> 构建不可变 OCI 镜像并推送 Gitea Registry -> patch Rollout
+//      -> Argo Rollouts 依据 Prometheus 指标自动 10% -> 50% -> 100% 或失败 abort 回滚。
+pipeline {
+  agent any
+  options {
+    timeout(time: 20, unit: 'MINUTES')
+    disableConcurrentBuilds()
+  }
+  parameters {
+    string(name: 'APP_VERSION', defaultValue: 'v1', description: '人类可读版本号 vN（写入 APP_VERSION 与 OCI Label）')
+    choice(name: 'ACTION', choices: ['deploy', 'rollback', 'status'], description: 'deploy=构建镜像并金丝雀发布；rollback=abort 回滚；status=仅查看状态')
+    booleanParam(name: 'TRAFFIC', defaultValue: true, description: '金丝雀期间持续访问入口，保证 Prometheus 有 5xx/P95 样本')
+  }
+  environment {
+    APP = 'tomcat-5'
+    NS = 'tomcat-5'
+    NODE_PORT = '30098'
+    ENTRY = 'http://10.20.50.151:30098/'
+    NODE151 = 'root@10.20.50.151'
+  }
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout([$class: 'GitSCM',
+          branches: [[name: '*/main']],
+          userRemoteConfigs: [[url: 'http://10.20.50.151:30085/giteaadmin/master151-v3-a-tomcat.git',
+                               credentialsId: 'gitea-cred']]])
+        sh '''
+          set -eu
+          case "${APP_VERSION}" in
+            v[0-9]*) ;;
+            *) echo "非法 APP_VERSION: ${APP_VERSION}"; exit 2 ;;
+          esac
+          git rev-parse --short=8 HEAD > .short-sha
+          echo "commit=$(cat .short-sha) APP_VERSION=${APP_VERSION} ACTION=${ACTION}"
+        '''
+      }
+    }
+    stage('Build & Push Immutable Image') {
+      when { expression { params.ACTION == 'deploy' } }
+      steps {
+        withCredentials([sshUserPrivateKey(credentialsId: 'node151-ssh', keyFileVariable: 'SSH_KEY')]) {
+          sh '''
+            set -eu
+            SHORT_SHA=$(cat .short-sha)
+            SSH="ssh -i ${SSH_KEY} -o StrictHostKeyChecking=no -o IdentitiesOnly=yes"
+            SCP="scp -i ${SSH_KEY} -o StrictHostKeyChecking=no -o IdentitiesOnly=yes"
+            $SSH "${NODE151}" 'mkdir -p /tmp/tomcat-5-ci/scripts /tmp/tomcat-5-ci/app'
+            $SCP pipelines/tomcat-5/scripts/build-image.sh \
+                 pipelines/tomcat-5/scripts/build-oci.py "${NODE151}:/tmp/tomcat-5-ci/scripts/"
+            $SCP pipelines/tomcat-5/app/index.jsp "${NODE151}:/tmp/tomcat-5-ci/app/"
+            $SSH "${NODE151}" \
+              "bash /tmp/tomcat-5-ci/scripts/build-image.sh ${SHORT_SHA} ${APP_VERSION}"
+          '''
+        }
+      }
+    }
+    stage('Rollout Canary') {
+      when { expression { params.ACTION == 'deploy' } }
+      steps {
+        withCredentials([sshUserPrivateKey(credentialsId: 'node151-ssh', keyFileVariable: 'SSH_KEY')]) {
+          script {
+            def ref = sh(script: 'ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=no -o IdentitiesOnly=yes "${NODE151}" "cat /tmp/tomcat-5-image-ref"',
+                         returnStdout: true).trim()
+            echo "不可变镜像：${ref}"
+            sh """
+              kubectl -n ${NS} patch rollout ${APP} --type=json -p='[
+                {"op":"replace","path":"/spec/template/spec/containers/0/image","value":"${ref}"},
+                {"op":"replace","path":"/spec/template/spec/containers/0/env/0/value","value":"${APP_VERSION}"}
+              ]'
+              kubectl -n ${NS} get rollout ${APP} -o wide
+            """
+          }
+        }
+      }
+    }
+    stage('Verify & Promote') {
+      when { expression { params.ACTION == 'deploy' } }
+      steps {
+        sh '''
+          set -eu
+          TRAFFIC_PID=""
+          if [ "${TRAFFIC}" = "true" ]; then
+            (
+              for i in $(seq 1 240); do
+                curl -fsS --max-time 3 "${ENTRY}" >/dev/null || true
+                sleep 1
+              done
+            ) &
+            TRAFFIC_PID=$!
+          fi
+          set +e
+          kubectl argo rollouts status "${APP}" -n "${NS}" --timeout=600s
+          RC=$?
+          set -e
+          [ -n "${TRAFFIC_PID}" ] && kill "${TRAFFIC_PID}" 2>/dev/null || true
+          kubectl -n "${NS}" get virtualservice "${APP}-canary" \
+            -o jsonpath='{.spec.http[0].route[*].destination.host}{" => "}{.spec.http[0].route[*].weight}{"\\n"}'
+          kubectl -n "${NS}" get analysisrun -o custom-columns='NAME:.metadata.name,PHASE:.status.phase' || true
+          exit ${RC}
+        '''
+      }
+    }
+    stage('Status') {
+      when { expression { params.ACTION == 'status' } }
+      steps {
+        sh '''
+          kubectl -n "${NS}" get rollout "${APP}" -o wide
+          kubectl -n "${NS}" get virtualservice "${APP}-canary" \
+            -o jsonpath='{.spec.http[0].route[*].destination.host}{" => "}{.spec.http[0].route[*].weight}{"\\n"}'
+          kubectl -n "${NS}" get analysisrun -o custom-columns='NAME:.metadata.name,PHASE:.status.phase' || true
+        '''
+      }
+    }
+    stage('Rollback') {
+      when { expression { params.ACTION == 'rollback' } }
+      steps {
+        sh '''
+          kubectl argo rollouts abort "${APP}" -n "${NS}" || true
+          kubectl argo rollouts status "${APP}" -n "${NS}" --timeout=300s || true
+        '''
+      }
+    }
+  }
+  post {
+    failure {
+      echo '金丝雀判定失败或构建异常：abort Rollout 并回滚到 stable'
+      sh 'kubectl argo rollouts abort tomcat-5 -n tomcat-5 || true'
+    }
+    success {
+      echo "tomcat-5-canary #${BUILD_NUMBER} 完成（ACTION=${ACTION}, APP_VERSION=${APP_VERSION}）"
+    }
+  }
+}

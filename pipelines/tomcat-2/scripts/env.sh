@@ -13,5 +13,5 @@ case "$ENV" in
   *) echo "未知环境：$ENV（可选 prod|test|dev）" >&2; exit 2 ;;
 esac
 URL="http://10.20.50.151:${NODE_PORT}/"
-# Argo CD Application 名：prod 沿用 tomcat-2，其余 tomcat-2-<env>
-if [ "$ENV" = "prod" ]; then APP_ARGO="$APP"; else APP_ARGO="$APP-$ENV"; fi
+# 命名规范：Argo CD Application 与命名空间同名，统一 <app>-<env>
+APP_ARGO="$NS"

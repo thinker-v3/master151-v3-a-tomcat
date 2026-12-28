@@ -1,10 +1,10 @@
-# Argo CD Application：tomcat-2 生产环境（tomcat-2 · prod 环境，GitOps 模式）。
+# Argo CD Application：tomcat-2 生产环境（命名规范 <app>-<env> → tomcat-2-prod）。
 # 唯一事实来源：Gitea 仓库的 pipelines/tomcat-2/overlays/prod（kustomize overlay → base）。
-# 发布：改 overlays/prod/kustomization.yaml 的 APP_VERSION 并 push，Argo CD 自动 Sync 触发自动金丝雀。
+# 发布：改 overlays/prod/kustomization.yaml 的不可变镜像 tag（<app>-<git-short-sha>）与 APP_VERSION 并 push。
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: tomcat-2
+  name: tomcat-2-prod
   namespace: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
@@ -20,7 +20,7 @@ spec:
     path: pipelines/tomcat-2/overlays/prod
   destination:
     server: https://kubernetes.default.svc
-    namespace: tomcat-2
+    namespace: tomcat-2-prod
   syncPolicy:
     automated:
       prune: true

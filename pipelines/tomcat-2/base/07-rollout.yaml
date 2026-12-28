@@ -9,7 +9,6 @@ apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
   name: tomcat-2
-  namespace: tomcat-2
   labels:
     app: tomcat-2
 spec:

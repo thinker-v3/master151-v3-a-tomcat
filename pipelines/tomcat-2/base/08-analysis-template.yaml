@@ -6,7 +6,6 @@ apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
 metadata:
   name: tomcat-2-canary-auto
-  namespace: tomcat-2
   labels:
     app: tomcat-2
 spec:

@@ -8,12 +8,12 @@ master151-v3-a 集群中的第二条 Argo Rollouts 自动金丝雀流水线（�
 
 | 环境 | 命名空间 | 入口（NodePort） | 副本 | 当前版本 | Argo CD Application | Kustomize 路径 |
 |---|---|---|---|---|---|---|
-| **prod** | `tomcat-2` | <http://10.20.50.151:30089/> | 3 | `v2` | `tomcat-2` | `pipelines/tomcat-2/overlays/prod` |
+| **prod** | `tomcat-2-prod` | <http://10.20.50.151:30089/> | 3 | `v5`（Build `0e6e0f69`） | `tomcat-2-prod` | `pipelines/tomcat-2/overlays/prod` |
 | **test** | `tomcat-2-test` | <http://10.20.50.151:30092/> | 2 | `v2` | `tomcat-2-test` | `pipelines/tomcat-2/overlays/test` |
 | **dev** | `tomcat-2-dev` | <http://10.20.50.151:30091/> | 1 | `v2` | `tomcat-2-dev` | `pipelines/tomcat-2/overlays/dev` |
 
-> 环境差异只有：命名空间、副本数、`APP_VERSION`、`APP_ENV`、网关 NodePort（脚本 `ENV=<env>` 决定）。
-> 其余（Gateway/VS/Service 名、Rollout 策略、AnalysisTemplate、金丝雀步骤）三环境共用 `base/`。
+> 命名规范：命名空间与 Argo CD Application 均为 `<app>-<env>`，镜像 tag 为不可变 `<app>-<git-short-sha>`；详见 [docs/NAMING.md](docs/NAMING.md)。
+> 环境差异由各 `overlays/<env>` 声明（Namespace、副本数、`APP_VERSION`、`APP_ENV`、镜像）；三环境共用 `base/` 的资源名、Rollout 策略、AnalysisTemplate 与金丝雀步骤。
 
 ## 目录
 
@@ -21,18 +21,21 @@ master151-v3-a 集群中的第二条 Argo Rollouts 自动金丝雀流水线（�
 tomcat-2/
 ├── README.md               本速查卡
 ├── pipeline.env            流水线参数与环境矩阵（NS / NodePort / 副本 / 版本）
-├── base/                   kustomize base：环境无关清单 00~08（Namespace/ConfigMap/Service/Gateway/VS/Rollout/AnalysisTemplate）
+├── base/                   kustomize base：环境无关清单（ConfigMap/Service/Gateway/VS/Rollout/AnalysisTemplate，不写死 namespace）
 ├── overlays/
-│   ├── prod/kustomization.yaml   prod overlay（ns tomcat-2，3 副本，APP_ENV=prod）
-│   ├── test/kustomization.yaml   test overlay（ns tomcat-2-test，2 副本，APP_ENV=test）
-│   └── dev/kustomization.yaml    dev overlay（ns tomcat-2-dev，1 副本，APP_ENV=dev）
-├── app/                    本流水线自己的应用（Dockerfile + index.jsp）
+│   ├── prod/                    00-namespace.yaml（tomcat-2-prod）+ kustomization.yaml（3 副本，不可变 SHA 镜像）
+│   ├── test/                    00-namespace.yaml（tomcat-2-test）+ kustomization.yaml（2 副本）
+│   └── dev/                     00-namespace.yaml（tomcat-2-dev）+ kustomization.yaml（1 副本）
+├── app/                    本流水线自己的应用（Dockerfile + index.jsp，展示 Version 与 Build SHA）
 ├── scripts/
 │   ├── env.sh              环境解析（ENV=dev|test|prod → NS / NODE_PORT / URL / APP_ARGO）
+│   ├── build-image.sh      不可变镜像构建推送（tag=<app>-<git-short-sha>）
+│   ├── build-oci.py        无 Docker daemon 下的 OCI 增量层构建（写入溯源 Label）
 │   ├── bootstrap.sh        一次性：按环境固定网关 NodePort（30089/30092/30091）并验证
 │   ├── verify.sh           环境端到端验证（ENV=dev|test|prod）
 │   └── auto-canary.sh      操作台（ENV=dev|test|prod，setver 在 GitOps 下拒绝执行）
 ├── docs/
+│   ├── NAMING.md           统一命名规范（环境/镜像/资源名）
 │   └── AUTO_CANARY.md      方案与回滚演练说明
 └── logs/                   操作日志
 ```
@@ -57,19 +60,20 @@ ENV=prod auto-canary tomcat-2 runs
 ENV=prod auto-canary tomcat-2 traffic 100
 ```
 
-## 标准镜像发布（改应用代码 → 构建镜像 → 换 tag）
+## 标准镜像发布（改应用代码 → 不可变 commit-SHA 镜像 → 换 tag）
 
-除改 `APP_VERSION` 外，也可走完整的镜像发布链路（prod 样板已升级为 `10.20.50.151:30085/giteaadmin/tomcat-images:tomcat-2-v3`）：
+prod 已统一为不可变 tag：`10.20.50.151:30085/giteaadmin/tomcat-images:tomcat-2-0e6e0f69`（`APP_VERSION=v5`；上一版为 `tomcat-2-c59bcd8b` / `v4`）。
 
-1. 改 `pipelines/tomcat-2/app/index.jsp`（`Dockerfile` 把它 COPY 到 `/usr/local/tomcat/webapps/ROOT/index.jsp`），commit + push。
-2. 在 151 上构建并推送镜像（151 无 Docker daemon，用 `ctr` 基于基础镜像增量构建 OCI 层，等价于该 Dockerfile）：
+1. 改 `pipelines/tomcat-2/app/index.jsp`（`Dockerfile` 把它 COPY 到 `/usr/local/tomcat/webapps/ROOT/index.jsp`），先 pull 后 commit/push 到 Gitea，记下新 HEAD 短 SHA。
+2. 在 151 上构建并推送镜像（151 无 Docker daemon，用 `ctr` 基于基础镜像增量构建 OCI 层，等价于该 Dockerfile；tag 自动取 Gitea main HEAD 前 8 位，已存在则拒绝覆盖）：
 
 ```bash
 export GITEA_TOKEN=$(kubectl -n argocd get secret repo-gitea -o jsonpath='{.data.password}' | base64 -d)
-bash pipelines/tomcat-2/scripts/build-image.sh v4     # 推到 10.20.50.151:30085/giteaadmin/tomcat-images:tomcat-2-v4
+bash pipelines/tomcat-2/scripts/build-image.sh
+# → 10.20.50.151:30085/giteaadmin/tomcat-images:tomcat-2-<git-short-sha>
 ```
 
-3. 改 `overlays/prod/kustomization.yaml`：patch `/spec/template/spec/containers/0/image` 为新 tag，并把 `volumeMounts/0`、`volumes/0` 移除（否则 ConfigMap 挂载会盖掉镜像内的 `index.jsp`）；同步更新 `pipeline.env`，先 pull 后 push 到 Gitea。Argo CD 同步后走同一套自动金丝雀。
+3. 改 `overlays/prod/kustomization.yaml`：patch `/spec/template/spec/containers/0/image` 为新 SHA tag、env `BUILD_SHA` 为同一 SHA、`APP_VERSION` 递增；同步更新 `pipeline.env`，先 pull 后 push 到 Gitea。Argo CD 自动同步 → 同一套自动金丝雀。配置规范见 [docs/NAMING.md](docs/NAMING.md)。
 
 > 镜像仓库：Gitea 28.5 内置容器注册表 `10.20.50.151:30085`，镜像仓库 `giteaadmin/tomcat-images` 为集群内网公开（匿名可拉，无需 imagePullSecret）；推送用 `argocd/repo-gitea` 的 token。4 个节点 containerd 需配置 HTTP 拉取：`/etc/containerd/certs.d/10.20.50.151:30085/hosts.toml`（`server = "https://10.20.50.151:30085"` + `[host."http://10.20.50.151:30085"]`）以及在 `/etc/containerd/config.toml` 增加 `[plugins."io.containerd.cri.v1.images".registry.configs."10.20.50.151:30085"] plain_http = true`，改后重启 containerd。
 

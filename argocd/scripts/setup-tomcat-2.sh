@@ -21,14 +21,14 @@ kubectl -n argocd create secret generic repo-gitea \
 kubectl -n argocd label secret repo-gitea argocd.argoproj.io/secret-type=repository --overwrite
 
 for env in "${ENVS[@]}"; do
-  [ "$env" = "prod" ] && app=tomcat-2 || app="tomcat-2-$env"
+  app="tomcat-2-$env"   # 命名规范：<app>-<env>，与命名空间同名
   echo "=== 2. 创建/更新 Argo CD Application $app（$env）==="
   kubectl apply -f "$ROOT/argocd/applications/$app.yaml"
 done
 
 echo "=== 3. 等待 Application 完成首次同步 ==="
 for env in "${ENVS[@]}"; do
-  [ "$env" = "prod" ] && app=tomcat-2 || app="tomcat-2-$env"
+  app="tomcat-2-$env"   # 命名规范：<app>-<env>，与命名空间同名
   for i in $(seq 1 60); do
     sync=$(kubectl -n argocd get application "$app" -o jsonpath='{.status.sync.status}' 2>/dev/null || true)
     health=$(kubectl -n argocd get application "$app" -o jsonpath='{.status.health.status}' 2>/dev/null || true)

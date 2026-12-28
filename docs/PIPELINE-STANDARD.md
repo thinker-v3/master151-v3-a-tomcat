@@ -25,11 +25,12 @@ NodePort 全局唯一，新流水线先在此登记再创建：
 | tomcat-2 | 30089 | <http://10.20.50.151:30089/> | v2 | 已部署 · GitOps 模式（Argo CD Application `tomcat-2` 纳管） |
 | tomcat-3 | 30090（preview `30096`） | <http://10.20.50.151:30090/> | v1 | 已部署 · 蓝绿发布（Argo CD + Argo Rollouts Blue-Green） |
 | tomcat-4 | 30093 | <http://10.20.50.151:30093/> | v3 | 已部署 · Flux + Flagger 1.45.0 GitOps 金丝雀 |
+| tomcat-5 | 30098 | <http://10.20.50.151:30098/> | v3 | 已部署 · Jenkins CI/CD + Argo Rollouts 金丝雀（Jenkins 控制台 `30099`） |
 
 > 蓝绿预览入口固定 `30096`（`pipelines/tomcat-3/pipeline.env` 的 `PREVIEW_NODE_PORT`，由 `bootstrap.sh` 校验空闲后固定）。
 
-已占用端口：30081 Kiali、30082/30083 Argo CD、30085/30086 Gitea、31234 Hubble UI、32124 tomcat-1 网关 15021。
-下一个可用建议值：`30091` 起递增。
+已占用端口：30081 Kiali、30082/30083 Argo CD、30085/30086 Gitea、30094 Flux Mission Control、30095 Flagger Grafana、30097 Kiali gzip 反代、30099 Jenkins、31234 Hubble UI、32124 tomcat-1 网关 15021。
+下一个可用建议值：`30100` 起递增。
 
 ## 3. 目录规范（每条流水线必须齐全）
 
@@ -94,15 +95,15 @@ GitOps 流水线的引导步骤：Gitea 建仓库并推送 → `GITEA_TOKEN=<tok
 ## 4. 新增流水线流程
 
 ```bash
-# 1) 生成（在本地仓库根目录，tomcat-1~4 已占用；新流水线换名并登记端口）
-bash scripts/new-pipeline.sh tomcat-5 30097 v1
+# 1) 生成（在本地仓库根目录，tomcat-1~5 已占用；新流水线换名并登记端口）
+bash scripts/new-pipeline.sh tomcat-6 30100 v1
 # 2) 检查并更新本文件与根 README 的流水线清单
 # 3) 提交推送（先 pull 再 push）
 # 4) 同步到 151 并部署
-scp -r pipelines/tomcat-5 root@10.20.50.151:/root/canary/tomcat-5
-ssh root@10.20.50.151 'bash /root/canary/tomcat-5/scripts/deploy.sh'
+scp -r pipelines/tomcat-6 root@10.20.50.151:/root/canary/tomcat-6
+ssh root@10.20.50.151 'bash /root/canary/tomcat-6/scripts/deploy.sh'
 # 5) 验证
-ssh root@10.20.50.151 'bash /root/canary/tomcat-5/scripts/verify.sh'
+ssh root@10.20.50.151 'bash /root/canary/tomcat-6/scripts/verify.sh'
 ```
 
 `new-pipeline.sh` 会自动校验名称/端口合法性、替换占位符并检查是否有残留占位符。
@@ -124,6 +125,7 @@ auto-canary list
 auto-canary <name> status|runs|watch [N]|traffic [N]|setver <vN>
 # Flagger 流水线（tomcat-4）额外支持 drill <vN>（强制失败自动回滚演练）
 # 蓝绿流水线（tomcat-3）额外支持 promote / abort / traffic [N] preview
+# Jenkins 流水线（tomcat-5）额外支持 jenkins [vN] [deploy|rollback|status]
 ```
 
 部署流水线时同步更新操作台与脚本：
@@ -131,5 +133,5 @@ auto-canary <name> status|runs|watch [N]|traffic [N]|setver <vN>
 ```bash
 ssh root@10.20.50.151 'mkdir -p /root/canary'
 scp scripts/auto-canary root@10.20.50.151:/usr/local/bin/auto-canary
-scp -r pipelines/tomcat-5 root@10.20.50.151:/root/canary/tomcat-5
+scp -r pipelines/tomcat-6 root@10.20.50.151:/root/canary/tomcat-6
 ```

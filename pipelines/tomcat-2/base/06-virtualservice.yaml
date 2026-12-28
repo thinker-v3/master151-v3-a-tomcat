@@ -5,7 +5,6 @@ apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata:
   name: tomcat-2-canary
-  namespace: tomcat-2
   labels:
     app: tomcat-2
 spec:

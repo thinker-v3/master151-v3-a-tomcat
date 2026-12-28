@@ -10,7 +10,6 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: tomcat-2-gateway
-  namespace: tomcat-2
   labels:
     app: tomcat-2
   annotations:
@@ -30,7 +29,6 @@ apiVersion: networking.istio.io/v1
 kind: Gateway
 metadata:
   name: tomcat-2-gateway-legacy
-  namespace: tomcat-2
   labels:
     app: tomcat-2
 spec:

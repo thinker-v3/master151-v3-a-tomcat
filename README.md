@@ -8,11 +8,12 @@ master151-v3-a 集群（K8s v1.38.0 / Istio 1.32.2 ambient / 151–154）上的 
 | 流水线 | 命名空间 | 入口 | 当前版本 | 状态 | 目录 |
 |---|---|---|---|---|---|
 | `tomcat-1` | `tomcat-1` | <http://10.20.50.151:30088/> | `v2` | 已部署 · 自动金丝雀已验证 | [pipelines/tomcat-1](pipelines/tomcat-1/README.md) |
-| `tomcat-2` | `tomcat-2` | <http://10.20.50.151:30089/> | `v2` | 已部署 · **GitOps 模式（Argo CD 纳管）** | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
+| `tomcat-2` | `tomcat-2-prod` | <http://10.20.50.151:30089/> | `v5` | 已部署 · **GitOps 模式（Argo CD 纳管，不可变 commit-SHA 镜像）** | [pipelines/tomcat-2](pipelines/tomcat-2/README.md) |
 | `tomcat-3` | `tomcat-3` | <http://10.20.50.151:30090/>（preview `30096`） | `v1` | 已部署 · **蓝绿发布（Argo CD + Argo Rollouts Blue-Green）** | [pipelines/tomcat-3](pipelines/tomcat-3/README.md) |
 | `tomcat-4` | `tomcat-4` | <http://10.20.50.151:30093/> | `v3` | 已部署 · **Flux + Flagger 1.45.0 GitOps 金丝雀** | [pipelines/tomcat-4](pipelines/tomcat-4/README.md) |
+| `tomcat-5` | `tomcat-5` | <http://10.20.50.151:30098/> | `v3` | 已部署 · **Jenkins CI/CD + Argo Rollouts 金丝雀（不可变镜像 `tomcat-5-394bf983`）** | [pipelines/tomcat-5](pipelines/tomcat-5/README.md) |
 
-> 同一集群并存三条金丝雀链路 + 一条蓝绿链路，便于按变更风险对照选型：**`tomcat-1` = Argo Rollouts 脚本模式**（`deploy.sh` + `auto-canary setver` 直接 patch，30088）；**`tomcat-2` = Argo CD + Argo Rollouts GitOps 多环境金丝雀**（Argo CD 同步 `pipelines/tomcat-2/overlays/{prod,test,dev}`，30089/30092/30091）；**`tomcat-4` = Flux + Flagger GitOps 金丝雀**（Flux 2.10.2 从 Gitea `main` 同步静态清单，Flagger `Canary` + `MetricTemplate` 判定与流量切换，30093）；**`tomcat-3` = Argo CD + Argo Rollouts 蓝绿发布（Blue-Green）**（active 30090 / preview 30096，prePromotionAnalysis 门禁 + 人工 promote，整批切换与秒级回退）。可观测界面见 [cluster-ui](cluster-ui/README.md)：Flux Mission Control（30094）+ Flagger Grafana Istio Canary 看板（30095）。
+> 同一集群并存四条金丝雀链路 + 一条蓝绿链路，便于按变更风险对照选型：**`tomcat-1` = Argo Rollouts 脚本模式**（`deploy.sh` + `auto-canary setver` 直接 patch，30088）；**`tomcat-2` = Argo CD + Argo Rollouts GitOps 多环境金丝雀**（Argo CD 同步 `pipelines/tomcat-2/overlays/{prod,test,dev}`，30089/30092/30091）；**`tomcat-4` = Flux + Flagger GitOps 金丝雀**（Flux 2.10.2 从 Gitea `main` 同步静态清单，Flagger `Canary` + `MetricTemplate` 判定与流量切换，30093）；**`tomcat-5` = Jenkins CI/CD + Argo Rollouts 金丝雀**（Jenkins Job `tomcat-5-canary` 构建不可变 commit-SHA 镜像并 patch Rollout，Argo Rollouts 指标判定与自动回滚，30098；Jenkins 控制台 30099）；**`tomcat-3` = Argo CD + Argo Rollouts 蓝绿发布（Blue-Green）**（active 30090 / preview 30096，prePromotionAnalysis 门禁 + 人工 promote，整批切换与秒级回退）。可观测界面见 [cluster-ui](cluster-ui/README.md)：Flux Mission Control（30094）+ Flagger Grafana Istio Canary 看板（30095）。
 
 ## 目录规范
 
@@ -28,12 +29,17 @@ master151-v3-a-tomcat/
 │   └── docs/GITOPS.md · logs/
 ├── cluster-ui/                  平台组件：Flux / Flagger Web UI（30094 / 30095）
 │   ├── README.md · flux-operator-ui.yaml · flagger-grafana.yaml
+├── jenkins/                     平台组件：Jenkins CI/CD 控制面（30099，Job tomcat-5-canary）
+│   ├── README.md · init.groovy.d/00-bootstrap.groovy
+│   ├── manifests/{00-namespace,01-rbac,02-deployment,03-service}.yaml
+│   └── scripts/{deploy,verify}.sh · docs/JENKINS.md · logs/
 ├── pipelines/                   金丝雀流水线（一条流水线一个目录，目录名=流水线名）
 │   ├── _template/               新流水线模板（占位符 __NAME__/__NODE_PORT__/__VERSION__）
 │   ├── tomcat-1/                已部署 · 脚本/kubectl 模式
 │   ├── tomcat-2/                已部署 · GitOps 模式（Argo CD 纳管）
 │   ├── tomcat-3/                已部署 · 蓝绿发布（Argo CD + Argo Rollouts Blue-Green）
-│   └── tomcat-4/                已部署 · Flux GitOps + Flagger 自动金丝雀
+│   ├── tomcat-4/                已部署 · Flux GitOps + Flagger 自动金丝雀
+│   └── tomcat-5/                已部署 · Jenkins CI/CD + Argo Rollouts 金丝雀
 ├── scripts/
 │   ├── new-pipeline.sh          从模板生成新流水线
 │   └── auto-canary              151 上多流水线统一操作台（安装到 /usr/local/bin/auto-canary）
@@ -64,13 +70,13 @@ pipelines/<name>/
 ### 1. 新建一条流水线并部署
 
 ```bash
-# 生成目录（name / nodePort / 初始版本）；tomcat-1~4 已占用，新流水线换名并先登记端口
-bash scripts/new-pipeline.sh tomcat-5 30097 v1
+# 生成目录（name / nodePort / 初始版本）；tomcat-1~5 已占用，30097 为 Kiali gzip 反代，新流水线换名并先登记端口
+bash scripts/new-pipeline.sh tomcat-6 30098 v1
 # 提交推送到 Gitee/GitHub（先 pull 再 push）
 
 # 同步到 151 并部署
-scp -r pipelines/tomcat-5 root@10.20.50.151:/root/canary/tomcat-5
-ssh root@10.20.50.151 'bash /root/canary/tomcat-5/scripts/deploy.sh'
+scp -r pipelines/tomcat-6 root@10.20.50.151:/root/canary/tomcat-6
+ssh root@10.20.50.151 'bash /root/canary/tomcat-6/scripts/deploy.sh'
 ```
 
 ### 1b. GitOps 模式（以 tomcat-2 为样板）
@@ -113,4 +119,5 @@ auto-canary tomcat-1 setver v3    # 改 APP_VERSION，触发自动金丝雀
 - 实验路线：[docs/CICD.md](docs/CICD.md)
 - GitOps 平台：[argocd/README.md](argocd/README.md) · [argocd/docs/GITOPS.md](argocd/docs/GITOPS.md)
 - Flux / Flagger Web UI：[cluster-ui/README.md](cluster-ui/README.md)（Flux Mission Control `30094` · Flagger Grafana `30095` `admin/Flagger151`）
-- 流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)（Argo Rollouts 脚本模式）· [pipelines/tomcat-2](pipelines/tomcat-2/README.md)（Argo CD + Argo Rollouts GitOps 多环境金丝雀）· [pipelines/tomcat-3](pipelines/tomcat-3/README.md)（Argo CD + Argo Rollouts 蓝绿发布）· [pipelines/tomcat-4](pipelines/tomcat-4/README.md)（Flux + Flagger GitOps 金丝雀）
+- Jenkins 平台：[jenkins/README.md](jenkins/README.md)（`30099` `admin/Jenkins151` · Job `tomcat-5-canary`）· [jenkins/docs/JENKINS.md](jenkins/docs/JENKINS.md)
+- 流水线说明：[pipelines/tomcat-1](pipelines/tomcat-1/README.md)（Argo Rollouts 脚本模式）· [pipelines/tomcat-2](pipelines/tomcat-2/README.md)（Argo CD + Argo Rollouts GitOps 多环境金丝雀）· [pipelines/tomcat-3](pipelines/tomcat-3/README.md)（Argo CD + Argo Rollouts 蓝绿发布）· [pipelines/tomcat-4](pipelines/tomcat-4/README.md)（Flux + Flagger GitOps 金丝雀）· [pipelines/tomcat-5](pipelines/tomcat-5/README.md)（Jenkins CI/CD + Argo Rollouts 金丝雀）

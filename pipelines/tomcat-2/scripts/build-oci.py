@@ -34,6 +34,8 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--ref', required=True)
     ap.add_argument('--target', default='usr/local/tomcat/webapps/ROOT/index.jsp')
+    ap.add_argument('--commit', default='unknown', help='git short sha for OCI provenance label')
+    ap.add_argument('--app-version', default='v0', help='human readable APP_VERSION for OCI label')
     args = ap.parse_args()
 
     work = '/tmp/oci-build'
@@ -90,10 +92,15 @@ def main():
     layer_dig, layer_size = put_blob(blobs_out, gz_data)
 
     cfg['rootfs']['diff_ids'].append(diff_id)
+    cfg.setdefault('config', {})['Labels'] = {
+        'org.opencontainers.image.title': 'tomcat-2',
+        'org.opencontainers.image.revision': args.commit,
+        'org.opencontainers.image.version': args.app_version,
+    }
     cfg.setdefault('history', []).append({
         'created': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
         'created_by': 'COPY index.jsp /usr/local/tomcat/webapps/ROOT/index.jsp',
-        'comment': 'standard image build for tomcat-2',
+        'comment': 'immutable commit-SHA image build for tomcat-2 @ ' + args.commit,
     })
     cfg_data = json.dumps(cfg, separators=(',', ':')).encode()
     cfg_dig, cfg_size = put_blob(blobs_out, cfg_data)

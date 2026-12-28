@@ -1,0 +1,126 @@
+# Jenkins LTS：固定调度到 master151-v3（151），使用 hostPath 持久化 JENKINS_HOME。
+# - initContainer 用 jenkins-plugin-manager 预装 Pipeline / Git / Credentials 插件及其依赖；
+# - 挂载 151 宿主机的 kubectl 与 kubectl-argo-rollouts 静态二进制（Go 编译，无 glibc 依赖）；
+# - 凭据通过 Secret jenkins/jenkins-credentials 注入，不落 Git。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jenkins
+  namespace: jenkins
+  labels:
+    app: jenkins
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: jenkins
+  template:
+    metadata:
+      labels:
+        app: jenkins
+    spec:
+      serviceAccountName: jenkins
+      nodeName: master151-v3
+      securityContext:
+        runAsUser: 0
+        fsGroup: 0
+      initContainers:
+        - name: install-plugins
+          image: docker.m.daocloud.io/jenkins/jenkins:lts-jdk17
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -e
+              export PATH="${JAVA_HOME:-/opt/java/openjdk}/bin:$PATH"
+              if [ ! -f /var/jenkins_home/plugins/workflow-aggregator.jpi ]; then
+                if [ ! -f /var/jenkins_home/jpm.jar ]; then
+                  curl -fsSL --max-time 180 -o /var/jenkins_home/jpm.jar \
+                    https://github.com/jenkinsci/plugin-installation-manager-tool/releases/download/2.17.0/jenkins-plugin-manager-2.17.0.jar
+                fi
+                java -jar /var/jenkins_home/jpm.jar \
+                  --war /usr/share/jenkins/jenkins.war \
+                  --plugins workflow-aggregator git credentials-binding ssh-credentials \
+                  --jenkins-update-center https://updates.jenkins.io/dynamic-stable-2.541.3/update-center.actual.json \
+                  --jenkins-update-center-download-url https://mirrors.tuna.tsinghua.edu.cn/jenkins/plugins \
+                  --latest \
+                  --plugin-download-directory /var/jenkins_home/plugins
+              fi
+          volumeMounts:
+            - name: jenkins-home
+              mountPath: /var/jenkins_home
+      containers:
+        - name: jenkins
+          image: docker.m.daocloud.io/jenkins/jenkins:lts-jdk17
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: JAVA_OPTS
+              value: >-
+                -Djenkins.install.runSetupWizard=false
+                -Djava.awt.headless=true
+                -Dhudson.model.UpdateCenter.updateCenterUrl=https://updates.jenkins.io/
+            - name: JENKINS_OPTS
+              value: "--httpPort=8080"
+            - name: JENKINS_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: jenkins-credentials
+                  key: admin-password
+            - name: GITEA_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: jenkins-credentials
+                  key: gitea-token
+            - name: NODE151_SSH_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: jenkins-credentials
+                  key: ssh-private-key
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: http
+            initialDelaySeconds: 40
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /login
+              port: http
+            initialDelaySeconds: 90
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: jenkins-home
+              mountPath: /var/jenkins_home
+            - name: kubectl
+              mountPath: /usr/local/bin/kubectl
+              readOnly: true
+            - name: argo-rollouts
+              mountPath: /usr/local/bin/kubectl-argo-rollouts
+              readOnly: true
+      volumes:
+        - name: jenkins-home
+          hostPath:
+            path: /root/jenkins-home
+            type: DirectoryOrCreate
+        - name: kubectl
+          hostPath:
+            path: /usr/bin/kubectl
+            type: File
+        - name: argo-rollouts
+          hostPath:
+            path: /usr/local/bin/kubectl-argo-rollouts
+            type: File

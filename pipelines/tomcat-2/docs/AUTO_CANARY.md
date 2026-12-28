@@ -8,11 +8,12 @@
 
   | 环境 | Argo CD Application | 命名空间 | 入口 | 副本 | 版本 |
   |---|---|---|---|---|---|
-  | prod | `tomcat-2` | `tomcat-2` | http://10.20.50.151:30089/ | 3 | v2 |
+  | prod | `tomcat-2-prod` | `tomcat-2-prod` | http://10.20.50.151:30089/ | 3 | v5（不可变镜像 `tomcat-2-0e6e0f69`） |
   | test | `tomcat-2-test` | `tomcat-2-test` | http://10.20.50.151:30092/ | 2 | v2 |
   | dev | `tomcat-2-dev` | `tomcat-2-dev` | http://10.20.50.151:30091/ | 1 | v2 |
 
-- 命名空间：各环境独立（如 prod `tomcat-2`，label `istio.io/dataplane-mode: ambient`，命名空间本身由 Argo CD 按 `sync-wave: -1` 创建）
+- 命名规范：命名空间与 Application 统一 `<app>-<env>`，镜像 tag 统一 `<app>-<git-short-sha>`（不可变），详见 [NAMING.md](NAMING.md)。
+- 命名空间：各环境独立（如 prod `tomcat-2-prod`，label `istio.io/dataplane-mode: ambient`，由各 overlay 的 `00-namespace.yaml` 声明并由 Argo CD 按 `sync-wave: -1` 创建）
 - 入口：Gateway API `tomcat-2-gateway`（`gatewayClassName: istio`，`networking.istio.io/service-type: NodePort`）拉起网关，Service `tomcat-2-gateway-istio` 按环境固定 NodePort **`30089`(prod) / `30092`(test) / `30091`(dev)**（`ENV=<env> scripts/bootstrap.sh`）；同一组网关 Pod 又被原生 `Gateway/tomcat-2-gateway-legacy` 选中。
   - ambient 的 waypoint 只处理网格内客户端流量，外部 NodePort 请求会绕过它，所以入口走 Istio 网关。
 - 权重路由：`VirtualService/tomcat-2-canary` 绑定 `tomcat-2-gateway-legacy`，Argo Rollouts 原生 `trafficRouting.istio.virtualServices` 改写 `primary` 路由权重。
@@ -51,7 +52,7 @@ auto-canary tomcat-2 traffic 100      # 从 http://10.20.50.151:30089/ 打流量
 
 - 版本发布的唯一入口是 Git（`v1` → `v2` 改 `APP_VERSION` 并 push）；`auto-canary tomcat-2 setver` 在 GitOps 模式下会拒绝执行，直接 `kubectl patch` 会被 Argo CD `selfHeal` 还原。
 - Argo CD 对 VirtualService 配置了 `ignoreDifferences`（忽略 `route[].weight`），因此控制器改写权重不会被 selfHeal 当成漂移还原。
-- 观察入口：Argo CD 页面 `http://10.20.50.151:30083/` → Applications → `tomcat-2` / `tomcat-2-test` / `tomcat-2-dev`；或 `kubectl -n argocd get application tomcat-2-dev`。
+- 观察入口：Argo CD 页面 `http://10.20.50.151:30083/` → Applications → `tomcat-2-prod` / `tomcat-2-test` / `tomcat-2-dev`；或 `kubectl -n argocd get application tomcat-2-prod`。
 
 ## 回滚演练
 
@@ -60,10 +61,10 @@ auto-canary tomcat-2 traffic 100      # 从 http://10.20.50.151:30089/ 打流量
 ## 排查
 
 ```bash
-kubectl -n tomcat-2 get rollout,analysisrun -o wide
-kubectl -n tomcat-2 get analysisrun <name> -o yaml | grep -A6 metricResults
+kubectl -n tomcat-2-prod get rollout,analysisrun -o wide
+kubectl -n tomcat-2-prod get analysisrun <name> -o yaml | grep -A6 metricResults
 kubectl -n argo-rollouts logs deploy/argo-rollouts --tail=100
-kubectl -n tomcat-2 get vs tomcat-2-canary -o yaml
+kubectl -n tomcat-2-prod get vs tomcat-2-canary -o yaml
 ```
 
 - `VirtualService` 的权重必须保留在 Argo CD Application 的 `ignoreDifferences` 中，否则权重会被 selfHeal 还原成 Git 里的 100/0。

@@ -1,9 +1,10 @@
-# kustomize base：环境无关的 tomcat-2 金丝雀资源集合。
-# 不要直接 apply base；请用 overlays/<env>（prod 对应现网 NodePort 30089 与命名空间 tomcat-2）。
+# kustomize base：环境无关的 tomcat-2 金丝雀资源集合（不写死 namespace）。
+# 命名空间由 overlays/<env>/00-namespace.yaml 按 <app>-<env> 规则声明，
+# 其余资源的 namespace 由 overlay 的 namespace 字段统一注入。
+# 不要直接 apply base；请用 overlays/<env>（prod 对应 NodePort 30089 / ns tomcat-2-prod）。
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - 00-namespace.yaml
   - 01-configmap.yaml
   - 03-service.yaml
   - 04-canary-services.yaml

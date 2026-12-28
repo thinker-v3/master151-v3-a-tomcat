@@ -6,7 +6,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: tomcat-2-stable
-  namespace: tomcat-2
   labels:
     app: tomcat-2
 spec:
@@ -23,7 +22,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: tomcat-2-canary
-  namespace: tomcat-2
   labels:
     app: tomcat-2
 spec:

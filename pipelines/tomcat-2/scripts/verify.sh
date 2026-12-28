@@ -18,7 +18,7 @@ kubectl -n "$NS" get svc "$APP-gateway-istio" -o wide
 
 echo "=== 入口访问（$URL）==="
 for i in $(seq 1 5); do
-  curl -fsS --max-time 5 "$URL" | grep -oE '版本</span><span class="v">[^<]+' | sed 's/.*>//' || echo ERR
+  curl -fsS --max-time 5 "$URL" | grep -oE 'Version: [^<]+|Build: [^<]+' || echo ERR
 done | sort | uniq -c
 
 echo "=== Argo CD Application ==="

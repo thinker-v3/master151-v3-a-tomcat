@@ -1,10 +1,11 @@
-# tomcat-2 / prod overlay（生产环境：保持现网命名空间 tomcat-2 与 NodePort 30089（Argo CD Application tomcat-2））
+# tomcat-2 / prod overlay（命名空间 tomcat-2-prod、NodePort 30089、Argo CD Application tomcat-2-prod）
 # 渲染：kubectl kustomize pipelines/tomcat-2/overlays/prod
-# 发布：改本目录 kustomization.yaml 的 APP_VERSION 并 push（Argo CD 自动同步 → 自动金丝雀）
+# 发布：改本目录 kustomization.yaml 的 APP_VERSION + 不可变镜像 tag（<app>-<git-short-sha>）并 push
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: tomcat-2
+namespace: tomcat-2-prod
 resources:
+  - 00-namespace.yaml
   - ../../base
 patches:
   - target:
@@ -16,14 +17,20 @@ patches:
         value: 3
       - op: replace
         path: /spec/template/spec/containers/0/env/0/value
-        value: "v3"
+        value: "v5"
       - op: replace
         path: /spec/template/spec/containers/0/env/1/value
         value: "prod"
-      # 标准镜像发布：使用从 app/Dockerfile 构建并推送到内网 Gitea Registry 的自定义镜像
+      # 人类可读版本与不可变镜像 SHA 关联：页面 BUILD_SHA 展示当前 commit
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: BUILD_SHA
+          value: "0e6e0f69"
+      # 不可变镜像发布：tag = tomcat-2-<git-short-sha>，每次提交唯一
       - op: replace
         path: /spec/template/spec/containers/0/image
-        value: "10.20.50.151:30085/giteaadmin/tomcat-images:tomcat-2-v3"
+        value: "10.20.50.151:30085/giteaadmin/tomcat-images:tomcat-2-0e6e0f69"
       # 移除 ConfigMap 挂载，让页面来自镜像内的 ROOT/index.jsp
       - op: remove
         path: /spec/template/spec/containers/0/volumeMounts/0

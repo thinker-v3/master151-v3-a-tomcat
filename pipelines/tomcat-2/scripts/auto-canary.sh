@@ -63,7 +63,8 @@ for m in d.get("status", {}).get("metricResults", []):
     ;;
   setver)
     echo "tomcat-2 是 GitOps 流水线（Argo CD 管理）：直接 patch 会被 selfHeal 还原。" >&2
-    echo "请修改 pipelines/tomcat-2/overlays/$ENV/kustomization.yaml 的 APP_VERSION（及 pipeline.env 的 ${ENV^^}_VERSION），git commit/push，由 Argo CD 自动同步触发金丝雀。" >&2
+    echo "标准发布：1) 改 app/index.jsp 并 commit/push；2) build-image.sh 生成不可变 tag <app>-<git-short-sha>；" >&2
+    echo "3) 改 pipelines/tomcat-2/overlays/$ENV/kustomization.yaml 的 APP_VERSION 与 image（及 pipeline.env 的 ${ENV^^}_VERSION），git commit/push。" >&2
     exit 1
     ;;
   *)
