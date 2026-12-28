@@ -37,8 +37,8 @@ GITEA_TOKEN=<token> bash argocd/scripts/setup-tomcat-2.sh
 ## 3. 发布新版本（Git 即发布源）
 
 ```bash
-# 1) 改清单：pipelines/tomcat-2/overlays/prod/07-rollout.yaml 的 APP_VERSION: "v1" -> "v2"
-#           同步改 pipelines/tomcat-2/pipeline.env 的 VERSION=v2
+# 1) 改清单：pipelines/tomcat-2/overlays/prod/kustomization.yaml 中 env/0/value: "v2" -> "v3"
+#           同步改 pipelines/tomcat-2/pipeline.env 的 VERSION / PROD_VERSION
 # 2) 提交并推送（先 pull --rebase）
 git add pipelines/tomcat-2 && git commit -m "release(tomcat-2): v2"
 git pull --rebase gitee main && git push gitee main && git push github main

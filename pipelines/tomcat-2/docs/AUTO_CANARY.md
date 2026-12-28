@@ -41,7 +41,7 @@ setWeight 10 → pause 15s → analysis → setWeight 50 → pause 15s → analy
 ## 日常发布（GitOps）
 
 ```bash
-# 1) 本地改 Git：manifests/07-rollout.yaml 的 APP_VERSION（及 pipeline.env 的 VERSION）
+# 1) 本地改 Git：overlays/<env>/kustomization.yaml 中 env/0/value 的 APP_VERSION（及 pipeline.env 的 VERSION）
 git commit -am "release(tomcat-2): v2" && git push
 # 2) Argo CD 自动 Sync 后观察自动金丝雀
 auto-canary tomcat-2 watch 60         # 观察自动推进
