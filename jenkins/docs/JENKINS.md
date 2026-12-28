@@ -22,7 +22,7 @@ Gitea main (pipelines/tomcat-5/Jenkinsfile)
    ▼
 [1] Checkout，取 git short sha
    ▼
-[2] Build & Push: sshagent(node151-ssh) → 151 上用 ctr + build-oci.py
+[2] Build & Push: withCredentials(node151-ssh) 注入私钥 → SSH 到 151 上用 ctr + build-oci.py
     生成 10.20.50.151:30085/giteaadmin/tomcat-images:tomcat-5-<sha>
     （tag 已存在拒绝覆盖，保证不可变）
    ▼

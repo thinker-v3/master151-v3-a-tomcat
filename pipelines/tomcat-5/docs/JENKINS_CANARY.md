@@ -5,7 +5,7 @@
 ```text
 Gitea main ──(SCM checkout)──> Jenkins Job tomcat-5-canary
                                    │
-                    sshagent(node151-ssh) → 151 构建 OCI 镜像
+           withCredentials(node151-ssh) 注入私钥 → SSH 到 151 构建 OCI 镜像
                                    │  push 10.20.50.151:30085/giteaadmin/tomcat-images:tomcat-5-<sha>
                                    ▼
                         kubectl patch Rollout image/APP_VERSION
