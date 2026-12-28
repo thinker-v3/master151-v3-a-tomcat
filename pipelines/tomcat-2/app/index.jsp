@@ -6,6 +6,7 @@
 <body>
 <h1>tomcat-2</h1>
 <p>Version: <%= version %></p>
-<p>This page can be packaged by the CI/CD pipeline into a custom image.</p>
+<p>Image: custom OCI image built from pipelines/tomcat-2/app/Dockerfile</p>
+<p>Release: standard image build &amp; GitOps rollout</p>
 </body>
 </html>

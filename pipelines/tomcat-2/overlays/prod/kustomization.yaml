@@ -16,7 +16,16 @@ patches:
         value: 3
       - op: replace
         path: /spec/template/spec/containers/0/env/0/value
-        value: "v2"
+        value: "v3"
       - op: replace
         path: /spec/template/spec/containers/0/env/1/value
         value: "prod"
+      # 标准镜像发布：使用从 app/Dockerfile 构建并推送到内网 Gitea Registry 的自定义镜像
+      - op: replace
+        path: /spec/template/spec/containers/0/image
+        value: "10.20.50.151:30085/giteaadmin/tomcat-images:tomcat-2-v3"
+      # 移除 ConfigMap 挂载，让页面来自镜像内的 ROOT/index.jsp
+      - op: remove
+        path: /spec/template/spec/containers/0/volumeMounts/0
+      - op: remove
+        path: /spec/template/spec/volumes/0
